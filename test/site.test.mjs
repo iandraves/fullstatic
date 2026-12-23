@@ -121,6 +121,23 @@ test("everything works again without a network", long, async () => {
   await context.close();
 });
 
+test("the page keeps its own files, and leaves the demos to their own service workers", long, async () => {
+  const { page } = await open(), demos = ["demo/", "opencode/", "csv/"];
+  await page.evaluate(async () => {
+    if (!navigator.serviceWorker.controller) await new Promise((r) => { navigator.serviceWorker.oncontrollerchange = r; setTimeout(r, 1000); });
+  });
+  await page.reload();
+  const kept = await page.evaluate(async (demos) => {
+    for (const d of demos) if (!(await fetch(d)).ok) throw new Error(`${d} is missing`);
+    await fetch("docs.html"); await new Promise((r) => setTimeout(r, 300));
+    if (!navigator.serviceWorker.controller) throw new Error("no service worker");
+    return (await (await caches.open("page")).keys()).map((r) => new URL(r.url).pathname.replace("/fullstatic/", ""));
+  }, demos);
+  assert.ok(kept.includes("docs.html"));
+  assert.deepEqual(kept.filter((path) => demos.some((d) => path.startsWith(d))), []);
+  await page.context().close();
+});
+
 test("a browser that refuses service workers gets a reason, in the page and in every app", long, async () => {
   const { page } = await open({ serviceWorkers: "block" });
   await page.click("#deploy");

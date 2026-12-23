@@ -1,7 +1,8 @@
 // Keeps this page for visits without a network. The demos have service workers of their own, made by fullstatic.
 const CACHE = "page";
-// build.mjs lists the files here.
+// build.mjs lists the files of the page here, and what is not part of it: the demos and the package.
 const FILES = [];
+const OTHERS = [];
 
 addEventListener("install", (e) => {
   skipWaiting();
@@ -26,6 +27,5 @@ async function answer(e) {
 addEventListener("fetch", (e) => {
   const home = new URL("./", location.href), { method, url } = e.request;
   if (method !== "GET" || !url.startsWith(home.href)) return;
-  // The demos and the package are not part of the page.
-  if (!/^(demo\/|opencode\/|cli$)/.test(url.slice(home.href.length))) e.respondWith(answer(e));
+  if (!OTHERS.includes(url.slice(home.href.length).split(/[/?#]/)[0])) e.respondWith(answer(e));
 });

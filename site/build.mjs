@@ -39,5 +39,6 @@ writeFileSync(`${out}/index.html`, readFileSync("site/index.html", "utf8").repla
 writeFileSync(`${out}/docs.html`, docs());
 
 const offline = ["./", "docs.html", "page.js", "terminal.js", ...FILES, ...Object.keys(plain), ...readdirSync("site/pictures").map((f) => `pictures/${f}`)];
-const worker = readFileSync("site/sw.js", "utf8").replace("const FILES = [];", `const FILES = ${JSON.stringify(offline)};`);
+const worker = readFileSync("site/sw.js", "utf8").replace("const FILES = [];", `const FILES = ${JSON.stringify(offline)};`)
+  .replace("const OTHERS = [];", `const OTHERS = ${JSON.stringify([...Object.values(DEMOS), "cli"])};`);
 writeFileSync(`${out}/sw.js`, worker);
