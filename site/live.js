@@ -30,14 +30,9 @@ export const LIVE = {
         out.textContent = e.message;
       }
     };
-    /** The program with another time of day. */
-    const changed = async () => {
-      const { code } = await (await request("/api/program")).json();
-      return { method: "PUT", body: code.replace(/(#define SUN +)-?[\d.]+/, (_, name) => `${name}${(Math.random() * 1.3 - 0.4).toFixed(2)}`) };
-    };
     const buttons = [
-      el("button", { textContent: "GET /api/program", onclick: (e) => ask(e.target, "/api/program") }),
-      el("button", { textContent: "PUT /api/program", onclick: async (e) => ask(e.target, "/api/program", await changed()) }),
+      el("button", { textContent: "GET /api/runs", onclick: (e) => ask(e.target, "/api/runs") }),
+      el("button", { textContent: "POST /api/bug", onclick: (e) => ask(e.target, "/api/bug", { method: "POST" }) }),
     ];
     const { row, took } = bar(...buttons);
     box.append(row, out);
@@ -50,7 +45,7 @@ export const LIVE = {
       spellcheck: false,
       autocapitalize: "off",
       ariaLabel: "SQL",
-      value: "select id, datetime(at / 1000, 'unixepoch') as at, length(code) as size\nfrom versions order by id desc limit 50",
+      value: "select id, hash, message, passed, failed\nfrom runs order by id desc limit 50",
     });
     const out = el("pre", { className: "out", tabIndex: 0 });
     const run = async () => {

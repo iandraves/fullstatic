@@ -109,6 +109,13 @@ const LANG = {
     /(?<c><!--[\s\S]*?-->)|(?<s>"[^"]*")|(?<k><\/?[\w-]+|\/?>)|(?<x>[^<>"]+)|(?<p>.)/g,
     (kind) => kind === "x" ? "" : kind
   ),
+  // A shell, with what the tests print: a dot for each one that passed
+  tests: (code) => code.split("\n").flatMap((line, i) => [
+    ...i ? [["", "\n"]] : [],
+    ...line.startsWith("$") ? LANG.sh(line) : scan(line, /(?<s>\.+)|(?<x>[^.]+)/g, (kind) => kind === "x" ? "" : kind),
+  ]),
+  // Rows of a table, under their names
+  rows: (code) => code.split("\n").flatMap((line, i) => i ? [["", "\n"], ...LANG.out(line)] : [["f", line]]),
   // What a command prints
   out: (code) => scan(
     code,

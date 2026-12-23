@@ -11,7 +11,7 @@
 <a href="https://iandraves.github.io/fullstatic/">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="site/pictures/card.png">
-    <img src="docs/images/fullstatic.webp" width="900" alt="A page is deployed in the browser. Its app, server, database and Linux go live. A number in a C program is dragged, and the mountains that it paints change from sunset to night. Then htop runs in the page's Linux.">
+    <img src="docs/images/fullstatic.webp" width="900" alt="A page is deployed in the browser. Its app, server, database and Linux go live. A bug is committed: a request, a compiler run and a new row go through the layers, and 400 of 3,999 lights turn to static. The fix brings them back. Then git and htop run in the page's Linux.">
   </picture>
 </a>
 
@@ -100,28 +100,20 @@ Also included: [files](docs/server.md#files) that the server and Linux share, [l
 
 ## Examples
 
-Each one is a folder on GitHub Pages. Click a picture to use it.
+Each one is a folder of files on GitHub Pages. Click a picture to use it.
+
+<a href="https://iandraves.github.io/fullstatic/demo/"><img src="site/pictures/build-server.webp" alt="3,999 tests as lights, of which a column fails, with the commits, the code and a terminal below"></a>
+
+**[A build server](examples/build-server).** Commit code, and Linux compiles it and runs 3,999 tests, in the tab. Commit from the page, or with `git` in the terminal. Type `rm -rf /*`: a new machine takes over, and the repository comes back out of the database.
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<a href="https://iandraves.github.io/fullstatic/demo/"><img src="site/pictures/machine.webp" alt="Mountains at sunset, the C program that paints them, and a terminal"></a>
-<b><a href="examples/machine">A whole computer</a></b><br>
-Change a C program while it runs. Type <code>rm -rf /*</code>: a new machine takes over.
+<a href="https://iandraves.github.io/fullstatic/demo/?run=claude"><img src="site/pictures/claude-code.webp" alt="Claude Code in a terminal in the browser"></a>
+<b><a href="examples/build-server/agents.js">Claude Code</a></b><br>
+Unchanged, from npm, with your own key. Ask it to fix the failing tests.
 </td>
 <td width="50%" valign="top">
-<a href="https://iandraves.github.io/fullstatic/demo/?run=claude"><img src="site/pictures/claude-code.webp" alt="Claude Code in a terminal in the browser"></a>
-<b><a href="examples/machine/agents.js">Claude Code</a></b><br>
-Unchanged, from npm, with your own key. It can edit the program behind it.
-</td>
-</tr>
-<tr>
-<td valign="top">
-<a href="https://iandraves.github.io/fullstatic/countersign/"><img src="site/pictures/countersign.webp" alt="Three desks with expenses to sign, and an audit log below"></a>
-<b><a href="examples/countersign">Expense approvals</a></b><br>
-Four people signed in at once, with roles, signatures and an audit log.
-</td>
-<td valign="top">
 <a href="https://iandraves.github.io/fullstatic/opencode/"><img src="site/pictures/opencode.webp" alt="opencode in a terminal in the browser"></a>
 <b><a href="examples/opencode">opencode</a></b><br>
 Saved while it was running, and on the screen in seconds. A 157 MB download.
@@ -167,7 +159,7 @@ Each visitor gets their own copy of the app: their own server and database, on t
 | Good for | Not for |
 | --- | --- |
 | Tools for one person's data: analysis, finance, notes, design | Data that visitors share. Two people on two computers have two databases |
-| Demos and training of real multi-user software | Secrets. Visitors can read everything in the app |
+| Demos and training: the whole product, ready at once | Secrets. Visitors can read everything in the app |
 | Private tools that must not send data anywhere | Jobs that run while nobody has the page open |
 | Apps for planes, field work and bad connections | |
 | Apps that agents build, with nothing to operate | |

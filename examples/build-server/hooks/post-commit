@@ -1,0 +1,3 @@
+#!/bin/sh
+# git runs this after each commit. The app's server tests it, and the answer shows in the terminal.
+exec wget -qO- --post-data "$(git log -1 --format='%h %s')" http://app/api/test

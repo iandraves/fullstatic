@@ -1,24 +1,62 @@
 {
   "name": "fullstatic",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Ship the full stack. Host none of it. Your server, a SQL database and a real Linux run in the visitor's browser tab. You publish a folder of files.",
-  "keywords": ["linux", "webassembly", "sqlite", "serverless", "local-first", "github-pages", "full-stack", "agents", "docker"],
+  "keywords": [
+    "linux",
+    "webassembly",
+    "sqlite",
+    "serverless",
+    "local-first",
+    "github-pages",
+    "full-stack",
+    "agents",
+    "docker"
+  ],
   "license": "MIT",
   "type": "module",
-  "bin": { "fullstatic": "dist/cli.js" },
+  "bin": {
+    "fullstatic": "dist/cli.js"
+  },
   "exports": {
-    "./server": { "types": "./dist/types/server.d.ts", "default": "./dist/server.js" },
-    "./client": { "types": "./dist/types/client.d.ts", "default": "./dist/client.js" },
-    "./auth": { "types": "./dist/types/auth.d.ts", "default": "./dist/auth.js" },
-    "./terminal": { "types": "./dist/types/terminal.d.ts", "default": "./dist/terminal.js" },
-    "./test": { "types": "./dist/types/test.d.ts", "default": "./dist/test.js" },
+    "./server": {
+      "types": "./dist/types/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./client": {
+      "types": "./dist/types/client.d.ts",
+      "default": "./dist/client.js"
+    },
+    "./auth": {
+      "types": "./dist/types/auth.d.ts",
+      "default": "./dist/auth.js"
+    },
+    "./terminal": {
+      "types": "./dist/types/terminal.d.ts",
+      "default": "./dist/terminal.js"
+    },
+    "./test": {
+      "types": "./dist/types/test.d.ts",
+      "default": "./dist/test.js"
+    },
     "./package.json": "./package.json"
   },
-  "files": ["dist", "template", "docs/*.md", "llms.txt", "THIRD-PARTY.md"],
+  "files": [
+    "dist",
+    "template",
+    "docs/*.md",
+    "llms.txt",
+    "THIRD-PARTY.md"
+  ],
   "homepage": "https://iandraves.github.io/fullstatic/",
-  "repository": { "type": "git", "url": "git+https://github.com/iandraves/fullstatic.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iandraves/fullstatic.git"
+  },
   "bugs": "https://github.com/iandraves/fullstatic/issues",
-  "engines": { "node": ">=24.20" },
+  "engines": {
+    "node": ">=24.20"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node dist/cli.js dev --dir",
@@ -26,15 +64,23 @@
     "gateway": "node scripts/gateway.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "npm run test:node && npm run test:browser && npm run test:site",
-    "test:node": "node --test --test-force-exit test/node.test.mjs test/linuxfile.test.mjs test/budget.test.mjs test/docs.test.mjs test/countersign.test.mjs test/machine.test.mjs test/robust.test.mjs",
-    "test:browser": "node --test --test-force-exit --test-concurrency=1 test/browser.test.mjs test/sites.test.mjs test/demo.test.mjs",
+    "test:node": "node --test --test-force-exit test/node.test.mjs test/linuxfile.test.mjs test/budget.test.mjs test/docs.test.mjs test/build-server.test.mjs test/robust.test.mjs",
+    "test:browser": "node --test --test-force-exit --test-concurrency=1 test/browser.test.mjs test/sites.test.mjs",
     "test:site": "node --test --test-force-exit test/site.test.mjs",
     "bench": "node bench/run.mjs",
     "bench:weak": "node bench/weak.mjs --check",
     "prepack": "npm run build"
   },
-  "dependencies": { "esbuild": "0.28.2", "unkernel": "0.3.0-261211-8c60aa6" },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "unkernel": "0.3.0-261211-8c60aa6"
+  },
   "devDependencies": {
-    "@sqlite.org/sqlite-wasm": "3.55.0-build1", "@types/node": "26.6.12", "@xterm/addon-fit": "0.11.0", "@xterm/xterm": "6.0.0", "playwright-core": "1.66.1", "typescript": "7.1.2"
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
+    "@types/node": "26.6.12",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2"
   }
 }

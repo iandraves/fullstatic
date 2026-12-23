@@ -6,7 +6,7 @@ import { sql } from "fullstatic/server";
 
 export interface User { id: number; email: string; name: string; role: string }
 export interface AuthOptions<P extends string = string> {
-  /** What each role may do. "*" allows everything; "expenses:*" everything that starts with "expenses:". */
+  /** What each role may do. "*" allows everything; "orders:*" everything that starts with "orders:". */
   roles: Record<string, readonly (P | "*" | `${string}:*`)[]>;
   /** The role of new accounts. Default: the last one in `roles`. */
   defaultRole?: string;
@@ -120,7 +120,7 @@ export function createAuth<P extends string = string>(options: AuthOptions<P>) {
       if (permission && !auth.can(user, permission)) auth.deny(user, permission, target);
       return user;
     },
-    /** Refuse, and record it: for rules that depend on the data, such as "not your own expense". */
+    /** Refuse, and record it: for rules that depend on the data, such as "not your own order". */
     deny(user: Pick<User, "id" | "role"> | null, action: string, target?: string | number | null, reason?: string): never {
       auth.log(user, action, target, false, reason);
       throw new AuthError(403, reason ?? `Your role (${user?.role ?? "none"}) does not allow ${action}.`);

@@ -1,6 +1,6 @@
 // The stack: four solid slabs in one 3D scene. Each one is a thin screen: TV static until it runs, then its picture.
 import { SHADERS } from "./shaders.js";
-import { block, KEY, PICTURE, plane, ROUND as R, SCREEN, SLAB } from "./shapes.js";
+import { block, PICTURE, plane, ROUND as R, SCREEN, SLAB } from "./shapes.js";
 
 const { w: W, d: D, h: T } = SLAB, DIST = 9.5;
 const rad = Math.PI / 180;
@@ -135,14 +135,13 @@ export function createScene(
     detail = 1,
     still = false,
     calmly = 7,
-    key = false,
   }
 ) {
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "low-power" });
   if (!gl) return;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let aniso;
-  let programs, slabMesh, screenMesh, keyMesh;
+  let programs, slabMesh, screenMesh;
   const build = () => {
     aniso = gl.getExtension("EXT_texture_filter_anisotropic");
     programs = Object.fromEntries(Object.entries(SHADERS).map(([name, src]) => {
@@ -166,7 +165,6 @@ export function createScene(
     }));
     slabMesh = mesh(block(SLAB, R, 0.012));
     screenMesh = mesh(plane);
-    if (key) keyMesh = mesh(block(KEY, KEY.round, 0.022));
     L.forEach(load);
   };
   const mesh = (data) => {
@@ -269,7 +267,7 @@ export function createScene(
     py: new Spring(0, 5),
     peek: new Spring(0, 6),
     tie: new Spring(1, 5),
-    key: new Spring(key ? 1 : 0, 22),
+    call: new Spring(0, 9),
   };
 
   const places = (sel, gap) => L.map((_, i) => {
@@ -410,7 +408,7 @@ export function createScene(
       if (a.uBase) gl.uniform3f(a.uBase, 0.055, 0.055, 0.06);
       return a;
     };
-    const top = L.length - 1, high = cam.key.x * KEY.h;
+    const top = L.length - 1;
     L.forEach((l, i) => {
       use("slab", i, 0.45 + 0.55 * l.dim.x);
       gl.bindVertexArray(slabMesh.vao);
@@ -421,21 +419,13 @@ export function createScene(
       gl.uniform1f(a.uTune, Math.max(l.tune, cam.peek.x * 0.32));
       gl.uniform1f(a.uSeed, i + 1);
       gl.uniform2f(a.uGrid, ...grid);
-      gl.uniform1f(a.uKey, i === top && high > 4e-3 ? high : 0);
+      gl.uniform1f(a.uCall, i === top ? cam.call.x : 0);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindVertexArray(screenMesh.vao);
       gl.drawArrays(gl.TRIANGLES, 0, screenMesh.n);
       gl.disable(gl.BLEND);
     });
-    const on = (x, z) => screen([at[top * 3] + x, at[top * 3 + 1] + T / 2 + high, at[top * 3 + 2] + z]);
-    if (keyMesh && high > 4e-3) {
-      const a = use("slab", top, L[top].dim.x);
-      gl.uniform3f(a.uBase, 0.36, 0.36, 0.37);
-      gl.uniform3f(a.uAt, at[top * 3], at[top * 3 + 1] + T / 2 + high - KEY.h / 2, at[top * 3 + 2]);
-      gl.bindVertexArray(keyMesh.vao);
-      gl.drawArrays(gl.TRIANGLES, 0, keyMesh.n);
-    }
     onFrame?.({
       outlines,
       starts: poses ? [] : anchors(outlines, L.map((l) => l.from)),
@@ -445,7 +435,7 @@ export function createScene(
       faces: L.map((_, i) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => screen(
         [at[i * 3] + x * SCREEN.w / 2, at[i * 3 + 1] + T / 2 + 0.002, at[i * 3 + 2] + z * SCREEN.d / 2]
       ))),
-      key: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => on(x * KEY.w / 2, z * KEY.d / 2))
+      over: screen([at[top * 3], at[top * 3 + 1] + 0.14, at[top * 3 + 2]]),
     });
   }
   const moving = () => [
@@ -454,7 +444,7 @@ export function createScene(
   ];
   function tick(t) {
     frame = 0;
-    const loud = L.some((l) => l.tune < 1 || l.live);
+    const loud = L.some((l) => l.tune < 1 || l.live?.moving());
     const dt = Math.min(0.12, (t - last) / 1e3 || 0.016);
     let busy = tweens.length > 0;
     tweens = tweens.filter((w) => w(t));
@@ -463,8 +453,8 @@ export function createScene(
     if (busy || t - last > 30) {
       time += loud && !calm.matches ? Math.min(0.05, (t - last) / 1e3 || 0) : 0;
       for (const l of L) if (l.live && l.tune > 0) {
-        const picture = l.live();
-        if (picture) repaint(l, picture);
+        const news = l.live.news();
+        if (news) repaint(l, news);
       }
       last = t;
       draw();
@@ -637,9 +627,16 @@ export function createScene(
     get wide() {
       return wide;
     },
-    /** From now on a layer shows what "picture" returns: a canvas, or nothing for what it shows already. */
-    live(i, picture) {
-      L[i].live = picture;
+    /** From now on a layer paints what news() returns, unless that is nothing. It is asked again as long as moving() is true, and after wake(). */
+    live(i, live) {
+      L[i].live = live;
+      wake();
+    },
+    wake,
+    /** Lets a layer light up for a moment. */
+    flash(i) {
+      if (calm.matches || !seen) return;
+      L[i].dim.v += 16;
       wake();
     },
     /** While this is on, the stack does not follow the pointer, so that what is under it stays there. */
@@ -678,10 +675,10 @@ export function createScene(
       await tween(ms, (p) => at(p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2));
     },
     redraw: draw,
-    /** How high the key stands: 1 at rest, 0 when it is gone. */
-    key(high) {
-      if (calm.matches) cam.key.jump(high);
-      else cam.key.to = high;
+    /** Deploy hangs over the top layer, or is gone. */
+    call(on) {
+      if (calm.matches) cam.call.jump(+on);
+      else cam.call.to = +on;
       wake();
     },
     /** Lets the pictures come faintly through the static. */

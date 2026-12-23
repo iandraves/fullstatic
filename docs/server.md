@@ -185,8 +185,8 @@ import { createAuth } from "fullstatic/auth";
 const auth = createAuth({
   roles: {
     admin: ["*"],
-    manager: ["expenses:*"],
-    employee: ["expenses:create"],       // the last one is what new accounts get
+    manager: ["orders:*"],
+    employee: ["orders:create"],       // the last one is what new accounts get
   },
 });
 
@@ -198,8 +198,8 @@ export default {
       const { user, cookie } = await auth.signIn(email, password);
       return Response.json(user, { headers: { "set-cookie": cookie } });
     }
-    const user = await auth.require(request, "expenses:approve", 42);
-    if (ownerOf(42) === user.id) auth.deny(user, "expenses:approve", 42, "You cannot approve your own expense.");
+    const user = await auth.require(request, "orders:approve", 42);
+    if (ownerOf(42) === user.id) auth.deny(user, "orders:approve", 42, "You cannot approve your own order.");
     return Response.json({ ok: true });
   }),
 };

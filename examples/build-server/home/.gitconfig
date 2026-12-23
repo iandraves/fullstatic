@@ -1,0 +1,11 @@
+[user]
+	name = You
+	email = you@localhost
+[init]
+	defaultBranch = main
+[core]
+	hooksPath = /srv/hooks
+[gc]
+	auto = 0
+[maintenance]
+	auto = false

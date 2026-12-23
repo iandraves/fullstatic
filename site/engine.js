@@ -1,4 +1,4 @@
-// The page's own copy of fullstatic: the app of examples/machine, built into demo/ and run in a frame that lies on the top layer.
+// The page's own copy of fullstatic: the app of examples/build-server, built into demo/ and run in a frame that lies on the top layer.
 export const APP = new URL("demo/", import.meta.url);
 
 export let shell;
@@ -20,11 +20,27 @@ export async function tool(path, body) {
   return result;
 }
 
-/** What the program paints right now, if it does. */
-export const picture = () => {
-  const inside = page()?.document;
-  return inside?.body?.matches(".on:not(.lost)") ? inside.getElementById("picture") : undefined;
-};
+/** What the build server has tested: all commits, newest first, and the light of each test in the last one. */
+export const tested = { runs: [], result: "", at: 0 };
+let events;
+/** Keeps it up to date. Calls heard("start" or "run", its data) for each thing that the server tells. */
+async function follow(heard) {
+  events?.close();
+  events = new (page().EventSource)(new URL("api/events", APP));
+  events.addEventListener("start", () => heard("start"));
+  events.addEventListener("run", ({ data }) => {
+    const run = JSON.parse(data);
+    tested.runs = [run, ...tested.runs.filter((r) => r.id !== run.id)];
+    tested.result = run.result;
+    tested.at = performance.now();
+    heard("run", run);
+  });
+  const runs = await (await request("api/runs")).json();
+  if (!runs.length) return;
+  const { result } = await (await request(`api/runs/${runs[0].id}`)).json();
+  Object.assign(tested, { runs, result, at: performance.now() });
+  heard();
+}
 
 /** Resolves when the app says that it is "ready" or "stopped". */
 function next(state) {
@@ -42,15 +58,15 @@ function next(state) {
 /** Waits until the server has answered a request that needs the database. */
 async function answered() {
   while (page()?.document.readyState !== "complete") await wait(5);
-  const answer = await request("api/program");
+  const answer = await request("api/runs");
   if (!answer.ok) throw new Error(await answer.text());
 }
 
 /**
  * Starts the app in "place". Calls report(layer, state, detail) as things happen: a layer is "linux", "database", "server" or "app",
- * and a state is "off", "starting", "running" or "stopped". Resolves, with the time it took, once the program paints.
+ * and a state is "off", "starting", "running" or "stopped". Resolves, with the time it took, once all tests pass.
  */
-export async function deploy(report, place) {
+export async function deploy(report, place, heard) {
   const start = performance.now(), ready = next("ready");
   for (const id of ["linux", "database", "server", "app"]) void report(id, "starting");
   shell?.remove();
@@ -66,13 +82,16 @@ export async function deploy(report, place) {
   }
   void report("database", "running");
   void report("server", "running");
+  await follow(heard);
   await linux(report);
-  await report("app", "running");
+  // The first time, the app commits the history that it starts with, and tests all of it.
+  await (await request("api/code")).text();
+  void report("app", "running");
   return performance.now() - start;
 }
 
 let turn = 0;
-/** Resumes Linux, tells how much of it has arrived, and waits for the program's first picture. */
+/** Resumes Linux, and tells how much of it has arrived. */
 async function linux(report) {
   const mine = ++turn;
   let done = false;
@@ -90,16 +109,14 @@ async function linux(report) {
     void report("linux", "off", { note: navigator.onLine ? "not on this device" : "not downloaded yet" });
     throw e;
   }
-  if (mine !== turn) return;
-  void report("linux", "running");
-  while (!picture() && mine === turn) await wait(10);
+  if (mine === turn) void report("linux", "running");
 }
 
 /**
  * Kills the worker that the server, the database and Linux run in, and starts a new one.
- * Resolves with the time until the program painted again.
+ * Resolves with the time until everything ran again.
  */
-export async function crash(report) {
+export async function crash(report, heard) {
   const start = performance.now(), ready = next("ready");
   shell.contentWindow.postMessage({ fullstatic: "restart" }, location.origin);
   await next("stopped");
@@ -107,6 +124,7 @@ export async function crash(report) {
   await ready;
   await answered();
   for (const id of ["database", "server"]) void report(id, "running");
+  await follow(heard);
   await linux(report);
   const ms = performance.now() - start;
   void report("app", "running");

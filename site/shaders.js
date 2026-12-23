@@ -1,5 +1,5 @@
 // How the slabs look: metal edges, and on top a screen that shows static until it is tuned in.
-import { KEY, MARGIN, ROUND, SCREEN, SLAB } from "./shapes.js";
+import { MARGIN, ROUND, SCREEN, SLAB } from "./shapes.js";
 
 /** A number as GLSL wants it: always with a point. */
 const f = (n) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
@@ -82,7 +82,7 @@ void main() {
     `${common}
 uniform sampler2D uTex;
 uniform vec3 uAt;
-uniform float uTime, uTune, uSeed, uKey;
+uniform float uTime, uTune, uSeed, uCall;
 uniform vec2 uGrid;
 in vec3 p;
 in vec2 uv;
@@ -114,6 +114,9 @@ vec3 tuning() {
   float band = 0.5 + 0.5 * sin((uv.y * 1.35 - uTime * 0.07 + uSeed * 0.3) * 6.2832);
   float line = 0.88 + 0.24 * hash(vec3(cell.y, uSeed, 9.0));
   float bright = (0.004 + 1.05 * pow(snow(cell), 2.9)) * (0.74 + 0.34 * band) * line;
+  // Rings go out from Deploy.
+  float far = length((p.xz - uAt.xz) * vec2(0.85, 1.0));
+  bright *= 1.0 + uCall * (2.6 * pow(0.5 + 0.5 * sin(far * 11.0 - uTime * 3.2), 5.0) - 0.45) * smoothstep(1.55, 0.35, far);
 
   float off = pow(1.0 - uTune, 4.0);
   float slip = (wave(uv.y * 9.0 + uTime * 3.0) * 0.5 + wave(uv.y * 46.0 - uTime * 9.0) * 0.16) * off;
@@ -127,13 +130,8 @@ vec3 tuning() {
 
 void main() {
   float shade = mix(0.42, 1.0, light(p).y);
-  if (uKey > 0.0) {
-    // The shadow of the key: dark right beside it, and longer away from the lamp the higher it stands.
-    const vec2 box = vec2(${f(KEY.w)}, ${f(KEY.d)});
-    vec2 q = p.xz - uAt.xz;
-    shade *= 1.0 - 0.8 * cover(q + LAMP.xz / LAMP.y * uKey * 0.8, box, 0.02 + uKey * 0.22);
-    shade *= 1.0 - 0.85 * cover(q, box, 0.02);
-  }
+  // The shadow of Deploy
+  if (uCall > 0.0) shade *= 1.0 - 0.9 * uCall * cover(p.xz - uAt.xz, vec2(0.95, 0.42), 0.16);
   vec3 c = uTune < 1.0 ? tuning() : texture(uTex, uv).rgb;
 
   // A thin frame, and round corners

@@ -6,8 +6,6 @@ export const SLAB = { w: 3, d: 2, h: 0.055 }, ROUND = 0.03;
 export const MARGIN = 0.014, SCREEN = { w: SLAB.w - 2 * MARGIN, d: SLAB.d - 2 * MARGIN };
 /** The size that pictures for it are drawn at */
 export const PICTURE = { w: 800, h: 531 };
-/** The key on the top slab that starts everything */
-export const KEY = { w: 1.5, d: 0.595, h: 0.14, round: 0.035 };
 
 /** A flat square, from -0.5 to 0.5. */
 export const plane = new Float32Array([[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]].flatMap(([x, z]) => [x / 2, 0, z / 2, 0, 1, 0]));

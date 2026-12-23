@@ -57,29 +57,35 @@ test("Deploy starts the real app, and every layer can be used", long, async () =
 
   await layer("Your app");
   const app = page.frameLocator("iframe.live").frameLocator("iframe");
-  await app.locator("#ink", { hasText: "#define SUN" }).waitFor();
+  await app.locator("#status", { hasText: "3,999 tests pass" }).waitFor();
   await layer("Server");
-  await page.getByRole("button", { name: "PUT /api/program" }).click();
-  await page.locator(".live.server .out", { hasText: '"version": 2' }).waitFor();
+  await page.getByRole("button", { name: "POST /api/bug" }).click();
+  await page.locator(".live.server .out", { hasText: '"failed": 400' }).waitFor();
   await page.locator(".live.server .took", { hasText: "200" }).waitFor();
   await layer("Database");
-  await page.locator(".live.database .took", { hasText: /^2 rows/ }).waitFor();
-  await page.fill(".live textarea", "delete from versions where id > 1");
+  await page.locator(".live.database .took", { hasText: /^5 rows/ }).waitFor();
+  await page.fill(".live textarea", "delete from runs where id = 1");
   await page.click(".live.database button");
   await page.locator(".live.database .took", { hasText: /^1 changed/ }).waitFor();
   await layer("Linux");
-  await page.locator(".live.linux.on .xterm-rows", { hasText: "/data" }).waitFor();
+  await page.locator(".live.linux.on .xterm-rows", { hasText: "roman $" }).waitFor();
   // What is typed goes to the shell, without a click into it.
   await page.waitForFunction(() => document.activeElement?.closest(".live.linux"));
   await page.keyboard.type("echo $((6 * 7)) > answer; cat answer\n");
   await page.locator(".live .xterm-rows", { hasText: "42" }).waitFor();
   await page.click("#back");
 
+  // One button, and a commit goes through all four layers.
+  await page.click("#bug:text('Commit the fix')");
+  await page.locator("#news", { hasText: /^All 3,999 tests pass again, after \d+ ms\.$/ }).waitFor();
+  await page.click("#bug:text('Commit a bug')");
+  await page.locator("#news", { hasText: /^400 of 3,999 tests fail: \d+ is \w+, not \w+\. Linux took / }).waitFor();
+
   // A crash loses nothing.
   await page.click("#crash");
   await page.waitForFunction(() => [...document.querySelectorAll("#names > button span")].some((s) => s.textContent === "killed"));
   await live();
-  assert.match((await ask(page, "api/program")).code, /#define SUN/);
+  assert.equal((await ask(page, "api/runs"))[0].failed, 400);
   assert.deepEqual(problems, []);
   await page.context().close();
 });
@@ -145,8 +151,8 @@ test("the demos tune in, and the server moves into the page", long, async () => 
   const { page, problems } = await open({ reducedMotion: "no-preference" });
   const shows = (name) => page.waitForFunction((name) => document.querySelector("#screen img").currentSrc.endsWith(`${name}.webp`), name);
   await page.locator("#screen").scrollIntoViewIfNeeded();
-  await shows("machine");
-  for (const [name, image] of [["opencode", "opencode"], ["Claude Code", "claude-code"], ["Expense approvals", "countersign"]]) {
+  await shows("build-server");
+  for (const [name, image] of [["opencode", "opencode"], ["Claude Code", "claude-code"]]) {
     await page.locator("#channels button", { hasText: name }).click();
     await shows(image);
   }

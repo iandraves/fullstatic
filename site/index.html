@@ -38,10 +38,10 @@
       </div>
       <div class="say" id="after" inert>
         <h1 tabindex="-1"><span>This page</span> <span>is the <i>server.</i></span></h1>
-        <p>Servers used: 0. Turn off your Wi-Fi and try again. The mountains are painted by a C program, which Linux compiled in this tab a moment ago.</p>
+        <p>Servers used: 0. Turn off your Wi-Fi and try again. On top is a build server. It just compiled four commits in this tab, and ran 3,999 tests on each.</p>
         <p id="news" role="status"></p>
         <div class="act">
-          <a class="go" href="demo/" target="_blank">Open it in a tab</a>
+          <button class="go" id="bug">Commit a bug</button>
           <button class="do" id="crash">Crash the server</button>
         </div>
       </div>
@@ -88,10 +88,9 @@
     <div class="tv">
       <a class="screen" id="screen" href="demo/" target="_blank"><img alt="" width="1280" height="800"><canvas aria-hidden="true"></canvas></a>
       <ul class="channels" id="channels">
-        <li><button aria-pressed="true" data-image="machine" data-href="demo/" data-alt="Mountains at sunset, the C program that paints them, and a terminal"><b>A whole computer</b><span>Change a C program while it runs. Break the machine: a new one takes over.</span></button></li>
-        <li><button aria-pressed="false" data-image="claude-code" data-href="demo/?run=claude" data-alt="Claude Code in a terminal in the browser"><b>Claude Code</b><span>Your browser gets it from npm. It can change the program behind it.</span></button></li>
+        <li><button aria-pressed="true" data-image="build-server" data-href="demo/" data-alt="3,999 tests as lights, of which a column fails, with the commits, the code and a terminal below"><b>A build server</b><span>git, a compiler and 3,999 tests for every commit. Running code for people usually takes a fleet of machines.</span></button></li>
+        <li><button aria-pressed="false" data-image="claude-code" data-href="demo/?run=claude" data-alt="Claude Code in a terminal in the browser"><b>Claude Code</b><span>Your browser gets it from npm. Bring your own key, and ask it to fix the failing tests.</span></button></li>
         <li><button aria-pressed="false" data-image="opencode" data-href="opencode/" data-alt="opencode in a terminal in the browser"><b>opencode</b><span>Another coding agent, saved while it was running. A 157 MB download.</span></button></li>
-        <li><button aria-pressed="false" data-image="countersign" data-href="countersign/" data-alt="Three desks with expenses to sign, and an audit log below"><b>Expense approvals</b><span>Four people signed in at once, with roles, signatures and an audit log.</span></button></li>
       </ul>
     </div>
   </section>
@@ -135,7 +134,7 @@ npm run build   # dist/ is all you publish</pre>
         <h3>Clear signal</h3>
         <ul>
           <li><b>One person's data</b> Analysis, finance, notes, design</li>
-          <li><b>Demos and training</b> Software with many roles, such as <a href="countersign/" target="_blank">this approval app</a>, ready at once</li>
+          <li><b>Demos and training</b> The whole product, with a database of its own, ready at once</li>
           <li><b>Private tools</b> For data that must not leave the device</li>
           <li><b>Work without a network</b> Planes, field work, bad connections</li>
           <li><b>Apps that agents build</b> Published as plain files, with nothing to operate</li>
