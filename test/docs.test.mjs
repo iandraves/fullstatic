@@ -14,7 +14,8 @@ test("links in the documentation", () => {
   const files = [
     ...["README.md", "CONTRIBUTING.md", "AGENTS.md", "SECURITY.md", "THIRD-PARTY.md", "template/AGENTS.md"],
     ...readdirSync(join(root, "docs")).filter((f) => f.endsWith(".md")).map((f) => `docs/${f}`),
-    ...readdirSync(join(root, "examples")).map((d) => `examples/${d}/README.md`),
+    // What git leaves of an example that has moved is only a folder with an old build.
+    ...readdirSync(join(root, "examples")).filter((d) => existsSync(join(root, "examples", d, "package.json"))).map((d) => `examples/${d}/README.md`),
   ];
   for (const file of files)
     for (const [, link] of read(file).replace(/`[^`\n]*`/g, "").matchAll(/(?:\]\(|(?:src|href|srcset)=")([^)"\s]+)/g)) {
