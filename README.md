@@ -62,6 +62,20 @@ The starter app publishes itself to GitHub Pages when you push. fullstatic is no
 
 </details>
 
+Agents can write a thousand apps, and somebody has to host them. These need only a file host: each app is a folder that brings its own server, database and Linux. There is no cloud account to set up and no key to hand to the agent, and Linux commands run in the app's own machine, apart from your computer.
+
+## What it saves
+
+Say that 10,000 people each use a Linux machine for 10 hours a month. You can rent a machine for each of them, with 1 processor and 2 GB of memory. Or you send them the files of the [build server](#examples), and it runs on their own computers.
+
+| US dollars a month | Rent the machines | Send the files |
+| --- | ---: | ---: |
+| AWS | $3,950 | $21 |
+| Azure | $4,940 | $20 |
+| Google Cloud | $7,915 | $28 |
+
+These are list prices of 23 December 2026 in the eastern US, after free allowances. [The website](https://iandraves.github.io/fullstatic/#cost) has the services, the sources and other numbers of people. You save much less with an ordinary web app, which can share one small server among many people. Data that people share still needs a server, and fullstatic has no connection with these clouds.
+
 ## What an app looks like
 
 A server is one function, with the web's own `Request` and `Response`. This one lists notes, and shrinks photos with ImageMagick:
@@ -120,6 +134,8 @@ Saved while it was running, and on the screen in seconds. A 157 MB download.
 </td>
 </tr>
 </table>
+
+We have tested both agents with a stand-in for the AI model, not yet with a real key.
 
 ## How it works
 

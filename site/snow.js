@@ -7,6 +7,7 @@ const WIDE = 2.1, HIGH = 1.5;
 
 /**
  * cover(x, y) says how bright the static is at a place from 0 to 1, or 0 where there is none. It is asked again by lay().
+ * 2 is clear white, without static.
  * What lies between, such as a soft edge, is a matter of how many grains there are, not of how bright they are.
  */
 export function snow(canvas, cover) {
@@ -15,7 +16,7 @@ export function snow(canvas, cover) {
   const grains = (share) => {
     const p = image.data;
     for (let i = 0; i < level.length; i++) {
-      if (Math.random() < share) p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = (36 + 219 * Math.random() ** 1.8) * level[i];
+      if (Math.random() < share) p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = level[i] > 1 ? 245 : (36 + 219 * Math.random() ** 1.8) * level[i];
       p[i * 4 + 3] = level[i] ? 255 : 0;
     }
     g.putImageData(image, 0, 0);

@@ -82,6 +82,23 @@
     <p class="note">When people have to share data, run the same app on one server of your own with <code>fullstatic start</code>.</p>
   </section>
 
+  <section class="band" id="agents">
+    <h2>Agents can write a thousand apps. Who hosts them?</h2>
+    <p>With fullstatic, any file host can. Each app is a folder of files that brings its own server, database and Linux, so there is nothing to provision or look after.</p>
+    <div class="wall" id="wall">
+      <div role="img" aria-label="A thousand small apps, which go from static to live one after another"><canvas></canvas><canvas></canvas></div>
+      <ul>
+        <li><b id="apps">1,000</b>apps</li>
+        <li><b>0</b>servers to run them</li>
+      </ul>
+    </div>
+    <ul class="points">
+      <li><b>Nothing to set up</b> No cloud account and no keys. The agent runs <code>npm run build</code>, and the folder that comes out is the app.</li>
+      <li><b>It can check its own work</b> Server, database and Linux also run in the agent's terminal. One command sends a request, asks the database or runs a program.</li>
+      <li><b>A Linux that it may break</b> Commands run in the app's own machine, apart from your computer. After <code>rm -rf /*</code> a new one takes over in under a second.</li>
+    </ul>
+  </section>
+
   <section class="band" id="demos">
     <h2>Real apps, plain files</h2>
     <p>Each one has a server, a database and Linux, and each one is a folder on GitHub Pages.</p>
@@ -93,6 +110,31 @@
         <li><button aria-pressed="false" data-image="opencode" data-href="opencode/" data-alt="opencode in a terminal in the browser"><b>opencode</b><span>Another coding agent, saved while it was running. A 157 MB download.</span></button></li>
       </ul>
     </div>
+    <p class="note">We have tested both agents with a stand-in for the AI model, not yet with a real key.</p>
+  </section>
+
+  <section class="band" id="cost">
+    <h2>Visitors bring the computers</h2>
+    <p>If everybody gets a Linux machine of their own, a cloud bills you for each hour that one runs. With fullstatic it runs on the visitor's computer, and you pay for sending the files.</p>
+    <div class="picks">
+      <div><span id="people">People a month</span><div class="switch" role="group" aria-labelledby="people" data-what="people"><button value="1000" aria-pressed="false">1,000</button><button value="10000" aria-pressed="true">10,000</button><button value="100000" aria-pressed="false">100,000</button></div></div>
+      <div><span id="hours">Hours for each</span><div class="switch" role="group" aria-labelledby="hours" data-what="hours"><button value="1" aria-pressed="false">1</button><button value="10" aria-pressed="true">10</button><button value="40" aria-pressed="false">40</button></div></div>
+    </div>
+    <ul class="bars" id="bars"></ul>
+    <p class="note">US dollars a month, at list prices of <span id="checked"></span>, for 1 processor and 2 GB of memory, after free allowances. Data that people share still needs a server, and long computations are slower in a page than on these machines.</p>
+    <details>
+      <summary>How this is counted</summary>
+      <table class="prices">
+        <thead><tr><td></td><th scope="col">Renting machines</th><th scope="col">Sending files</th></tr></thead>
+        <tbody id="prices"></tbody>
+      </table>
+      <ul class="points">
+        <li><b>Machines</b> One container for each person, for as long as they use it. A database, traffic and load balancers would come on top. Reserved, spot and shared machines cost less.</li>
+        <li><b>Files</b> Everybody downloads the whole build server from above every month: 33 MB in 60 requests. In truth, browsers keep it after the first visit. On GitHub Pages it is free, up to about 100 GB a month.</li>
+        <li><b>When you save less</b> A web app without Linux can share one small server among many people. And programs that only compute run 6 to 24 times slower in the page.</li>
+        <li><b>No partnership</b> fullstatic has no connection with AWS, Azure or Google Cloud. The names belong to their owners.</li>
+      </ul>
+    </details>
   </section>
 
   <section class="band" id="fast">
@@ -146,6 +188,7 @@ npm run build   # dist/ is all you publish</pre>
           <li><b>Data that visitors share</b> Each person has their own database, unless you run the app on a server</li>
           <li><b>Secrets</b> Visitors can read everything in the app</li>
           <li><b>Jobs in the night</b> Nothing runs while the page is closed</li>
+          <li><b>Firefox, Safari and phones</b> Not tested yet. We test in Chromium, the engine of Chrome and Edge</li>
         </ul>
       </div>
     </div>

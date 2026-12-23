@@ -2,6 +2,8 @@ import "./samples.js";
 import "./stack.js";
 import "./demos.js";
 import "./world.js";
+import "./agents.js";
+import "./cost.js";
 import "./fast.js";
 import "./name.js";
 

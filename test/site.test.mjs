@@ -8,6 +8,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { createApp } from "../dist/test.js";
+import { CLOUDS, dollars, rent, send } from "../site/prices.js";
 import { SAMPLES } from "../site/snippets.js";
 import { findChromium, slow } from "./chromium.mjs";
 
@@ -205,6 +206,31 @@ test("nothing is cut off, at any width", long, async () => {
     await page.locator("h1:visible").first().waitFor();
     await fits(`docs.html#${name}`);
   }
+  assert.deepEqual(problems, []);
+  await page.context().close();
+});
+
+test("the costs add up, on the page and in the README", long, async () => {
+  // By hand: 10,000 people for 10 hours each, and 330 GB in 600,000 requests.
+  const hours = 100_000, sums = {
+    AWS: [hours * (0.03238 + 2 * 0.00356), 230 * 0.09 + 0.24],
+    Azure: [hours * (0.0405 + 2 * 0.00445), 230 * 0.087 + 0.24],
+    "Google Cloud": [(hours - 240_000 / 3600) * 0.0648 + (2 * hours - 450_000 / 3600) * 0.0072, 230 * 0.12 + 0.24],
+  };
+  const { page, problems } = await open(), readme = readFileSync(path("../README.md"), "utf8");
+  const row = (name) => page.locator("#bars li", { hasText: name }).locator("b").allTextContents();
+  for (const cloud of CLOUDS) {
+    const [machines, files] = sums[cloud.name].map(dollars);
+    assert.deepEqual([rent(cloud, 10_000, 10), send(cloud, 10_000)].map(dollars), [machines, files]);
+    assert.deepEqual(await row(cloud.name), [machines, files]);
+    assert.ok(readme.includes(`| ${cloud.name} | ${machines} | ${files} |`), `${cloud.name} in the README`);
+  }
+  await page.locator("#cost button", { hasText: "100,000" }).click();
+  await page.locator("#cost button", { hasText: "40" }).click();
+  assert.deepEqual(await row("AWS"), ["$158,000", "$290"]);
+  await page.locator("#cost summary").click();
+  assert.equal(await page.locator("#prices a").count(), 6);
+  assert.equal(await page.locator("#apps").textContent(), "1,000");
   assert.deepEqual(problems, []);
   await page.context().close();
 });
