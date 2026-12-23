@@ -51,6 +51,9 @@ export default {
         sent = 0;
         return new Response(new ReadableStream({ pull(c) { sent++; c.enqueue(new Uint8Array(65536)); } }));
       case "GET /api/sent": return Response.json(sent);
+      case "GET /report.csv": return new Response("a,b\n1,2\n", {
+        headers: { "content-type": "text/csv", ...(url.search ? { "content-disposition": "attachment; filename*=UTF-8''s%C3%A4les.csv" } : {}) },
+      });
       case "GET /old": return Response.redirect(new URL("/page?moved=1", url));
       case "GET /away": return new Response(null, { status: 302, headers: { location: "/page" } });
       case "POST /form": {

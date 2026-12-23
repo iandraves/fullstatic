@@ -4,7 +4,7 @@ import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { docs, GITHUB } from "./docs.mjs";
+import { docs, GITHUB, text } from "./docs.mjs";
 
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 const out = "site/dist", DEMOS = { machine: "demo", opencode: "opencode", countersign: "countersign" };
@@ -33,10 +33,12 @@ await build({ ...common, entryPoints: ["dist/terminal.js"] });
 
 for (const f of FILES) cpSync(`site/${f}`, `${out}/${f}`);
 cpSync("site/pictures", `${out}/pictures`, { recursive: true });
-cpSync("llms.txt", `${out}/llms.txt`);
+mkdirSync(`${out}/docs`, { recursive: true });
+const plain = text();
+for (const [name, content] of Object.entries(plain)) writeFileSync(`${out}/${name}`, content);
 writeFileSync(`${out}/index.html`, readFileSync("site/index.html", "utf8").replaceAll("%GITHUB%", GITHUB));
 writeFileSync(`${out}/docs.html`, docs());
 
-const offline = ["./", "docs.html", "page.js", "terminal.js", ...FILES, "llms.txt", ...readdirSync("site/pictures").map((f) => `pictures/${f}`)];
+const offline = ["./", "docs.html", "page.js", "terminal.js", ...FILES, ...Object.keys(plain), ...readdirSync("site/pictures").map((f) => `pictures/${f}`)];
 const worker = readFileSync("site/sw.js", "utf8").replace("const FILES = [];", `const FILES = ${JSON.stringify(offline)};`);
 writeFileSync(`${out}/sw.js`, worker);

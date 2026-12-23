@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { slow } from "./chromium.mjs";
 import { createApp } from "../dist/test.js";
 
 const dir = fileURLToPath(new URL("fixtures/kitchen", import.meta.url));
@@ -61,7 +62,7 @@ test("Linux comes back after a crash and after poweroff, with its files", async 
 test("a program that takes all the memory does not take the machine", async () => {
   await sh("timeout 5 tail /dev/zero"); assert.equal(await out("echo alive"), "alive");
 });
-test("a fork bomb costs one machine, not the app", { timeout: 60_000 }, async () => {
+test("a fork bomb costs one machine, not the app", { timeout: 60_000 * slow }, async () => {
   app.files.write("kept.txt", "bomb");
   await sh("printf 'sh /tmp/f & sh /tmp/f & wait' > /tmp/f; timeout 5 sh /tmp/f; sleep 1").catch((e) => assert.match(e.message, /Linux stopped while this was running/));
   assert.equal(await out("cat /data/kept.txt"), "bomb");

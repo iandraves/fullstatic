@@ -12,3 +12,6 @@ export function findChromium() {
   }
   return undefined;
 }
+
+/** Limits of time are for a laptop. The machines that run the tests on GitHub get five times as long. */
+export const slow = process.env.CI ? 5 : 1;

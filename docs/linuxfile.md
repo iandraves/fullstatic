@@ -49,7 +49,7 @@ HEALTHCHECK CMD tmux capture-pane -p -t main | grep -q commands
 terminal(request, { command: "tmux new-session -A -s main opencode" })
 ```
 
-The [opencode example](../examples/opencode) does this. opencode takes half a minute to start in a browser, and is on the screen in three seconds.
+The [opencode example](https://github.com/iandraves/fullstatic/tree/main/examples/opencode) does this. opencode takes half a minute to start in a browser, and is on the screen in three seconds.
 
 Before you publish a program that is saved running, look at what it does when nobody uses it: `npx fullstatic sh top`. What keeps working there works in every visitor's browser, and makes the download larger.
 
@@ -57,7 +57,16 @@ Do slow preparation in a `RUN` step too, such as compiling Python files with `py
 
 Each step is cached in `.fullstatic/cache`, and a build only repeats what comes after the first change.
 
-What the steps leave in memory is part of the download. Use `--no-cache` with `apk add`, and delete what you do not need in the same step.
+What the steps leave in memory is part of the download. Use `--no-cache` with `apk add`, and delete what you do not need in the same step. A bare Alpine is about 13 MB, Python makes it 30 MB, and ImageMagick with Ghostscript and fonts 60 MB. The build prints the size.
+
+**Images and PDFs.** ImageMagick needs a package for each format, a font to write text, and Ghostscript to read PDFs:
+
+```dockerfile
+RUN apk add --no-cache imagemagick imagemagick-jpeg imagemagick-webp imagemagick-pdf ghostscript font-dejavu
+MEMORY 512
+```
+
+Photos of phones have 12 megapixels and more, which take about 100 MB each while ImageMagick works on them, so give the machine 512 MB.
 
 ## An app with only a Linuxfile
 

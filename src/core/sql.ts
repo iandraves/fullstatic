@@ -136,9 +136,7 @@ export function createSql(driver: SqlDriver, onQuery?: (text: string, rows: numb
 
 function sqlError(e: unknown, text: string): Error {
   const msg = String((e as Error)?.message ?? e).replace(/^SQLITE_\w+: sqlite3 result code \d+: /, "");
-  const err = new FullstaticError(`SQL: ${msg}\n  in: ${text.replace(/\s+/g, " ").slice(0, 200)}`);
-  (err as any).cause = e;
-  return err;
+  return new FullstaticError(`SQL: ${msg}\n  in: ${text.replace(/\s+/g, " ").slice(0, 200)}`);
 }
 
 /** Apply every migration that has not run yet, each in its own transaction. */

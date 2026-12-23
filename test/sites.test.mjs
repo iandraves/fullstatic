@@ -4,7 +4,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import { findChromium } from "./chromium.mjs";
+import { findChromium, slow } from "./chromium.mjs";
 
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const dir = fileURLToPath(new URL("fixtures/host", import.meta.url));
@@ -46,7 +46,7 @@ export default {
 });
 
 async function host() {
-  const ctx = await browser.newContext(); ctx.setDefaultTimeout(5000);
+  const ctx = await browser.newContext(); ctx.setDefaultTimeout(5000 * slow);
   const page = await ctx.newPage(); page.on("pageerror", (e) => console.log("pageerror", e.message));
   await page.goto(url);
   const frame = await (await page.waitForSelector("iframe")).contentFrame(); await frame.waitForSelector("h1");
@@ -70,7 +70,7 @@ const inner = async (page, sel = "h1") => {
 };
 const state = (f) => f.evaluate(async () => (await fetch("/api/state")).json());
 
-describe("deployed apps", { concurrency: 6, timeout: 25_000 }, () => {
+describe("deployed apps", { concurrency: slow > 1 ? 1 : 6, timeout: 25_000 * slow }, () => {
 test("an app goes live at its own address, with its own server, database and accounts", async () => {
   const { ctx, frame, call, open } = await host();
   const { result, log, error } = await call("deploy", "potluck", { files: app("one"), note: "first" });

@@ -183,7 +183,12 @@ function show(i) {
   else screen.leave = LIVE[l.id]?.(screen.box);
   screen.box.inert = false;
   screens.add(screen);
-  setTimeout(() => screens.has(screen) && !screen.gone && screen.box.classList.add("on"), calm.matches ? 0 : 520);
+  setTimeout(() => {
+    if (!screens.has(screen) || screen.gone) return;
+    screen.box.classList.add("on");
+    // What is typed now is meant for the shell. Before, it could not have the focus. On a phone, that would open the keyboard.
+    if (canHover.matches) screen.box.querySelector(".xterm textarea")?.focus({ preventScroll: true });
+  }, calm.matches ? 0 : 520);
 }
 async function hide(screen) {
   screen.gone = true;

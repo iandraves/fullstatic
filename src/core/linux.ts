@@ -9,7 +9,7 @@ export interface Machine {
     stdout: string;
     stderr: string;
     exitCode: number | null;
-    signal: string | null
+    signal: number | null
   }>;
   spawn(file: string | undefined, args: string[], opts?: any): Promise<any>;
   fetch(url: string, init?: RequestInit): Promise<Response>;
@@ -30,14 +30,19 @@ export type MachineLoader = (opts: {
 export interface ShellOptions { cwd?: string; env?: Record<string, string>; input?: string | Uint8Array; signal?: AbortSignal }
 export interface ShellResult { stdout: string; stderr: string; exitCode: number }
 
+/** Said for exit code 137: the kernel ends a program with signal 9 when the memory is full. */
+export const OUT_OF_MEMORY = "Killed, most likely because the machine ran out of memory. MEMORY in the Linuxfile gives it more.";
+
 export class ShellError extends Error {
   constructor(readonly command: string, readonly result: ShellResult) {
-    super(
-      `Command failed with exit code ${result.exitCode}: ${command}\n${(result.stderr || result.stdout).trim().slice(-2000)}`
-    );
+    const killed = result.exitCode === 137 ? `${OUT_OF_MEMORY}\n` : "";
+    super(`Command failed with exit code ${result.exitCode}: ${command}\n${killed}${(result.stderr || result.stdout).trim().slice(-2000)}`);
     this.name = "ShellError";
   }
 }
+
+/** The exit code as a shell gives it: 128 and the number of the signal for a program that a signal ended. */
+const exitCodeOf = (code: number | null | undefined, signal?: number | null) => code ?? 128 + (signal ?? 0);
 
 /** Quote a value so that the shell sees it as one word. */
 export const quote = (v: unknown): string => {
@@ -332,7 +337,7 @@ export class Linux {
       t = performance.now();
       return m.exec("sh", ["-c", command], this.#opts(opts));
     });
-    const exitCode = r.exitCode ?? 128;
+    const exitCode = exitCodeOf(r.exitCode, r.signal);
     this.onCommand(command, exitCode, performance.now() - t);
     return { stdout: r.stdout, stderr: r.stderr, exitCode };
   }
@@ -357,7 +362,7 @@ export class Linux {
     const kill = () => { try { p.kill("KILL"); } catch { /* it has ended */ } };
     if (signal?.aborted) kill(); else signal?.addEventListener("abort", kill, { once: true });
     const ended = p.ended.then((e: any) => {
-      const code = e.code ?? 128;
+      const code = exitCodeOf(e.code, e.signal);
       this.onCommand(command, code, performance.now() - t);
       return code;
     });

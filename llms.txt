@@ -2,10 +2,13 @@
 
 > Ship the full stack. Host none of it. Full-stack apps that run entirely in the visitor's browser: a server (`export default { fetch }`), SQLite, accounts and roles, and a real Alpine Linux machine, deployed as static files. The same app also runs on Node with `fullstatic start`.
 
+Start an app with `npx https://iandraves.github.io/fullstatic/cli init my-app`, then read `my-app/AGENTS.md`.
+
 Key facts: `sql` is synchronous and tagged (`` sql`select * from t where id = ${id}` ``). `sh` runs commands in Linux and is async. Each visitor has a private copy of the app and its data; nothing is shared between visitors. Never put secrets in a browser build. Check work without a browser: `npx fullstatic fetch /path --as user --json`, `npx fullstatic sql "…"`, `npx fullstatic sh "…"`, `npm test`.
 
 ## Docs
 
+- [Everything in one file](https://iandraves.github.io/fullstatic/llms-full.txt)
 - [Building an app: one page for agents](template/AGENTS.md)
 - [Getting started](docs/getting-started.md): create, change, test and publish an app
 - [Server API](docs/server.md): sql, files, sh, terminal, events, sites, auth, client, tests
@@ -17,6 +20,6 @@ Key facts: `sql` is synchronous and tagged (`` sql`select * from t where id = ${
 
 ## Examples
 
-- [Dispatch](examples/dispatch/server.js): a complete small app, with SQL, Python and live updates
-- [Countersign](examples/countersign/server.ts): roles, an audit log, live updates and a Python job
-- [Claude Code](examples/claude-code/server.js) and [opencode](examples/opencode/Linuxfile): a full-screen program on a page, that reaches the server at `http://app`
+- [Machine](https://github.com/iandraves/fullstatic/blob/main/examples/machine/server.js): a C program that is compiled in the browser while you change it, with a terminal, versions in the database and coding agents from npm
+- [Countersign](https://github.com/iandraves/fullstatic/blob/main/examples/countersign/server.ts): roles, signatures, an audit log, live updates and a Python job
+- [opencode](https://github.com/iandraves/fullstatic/blob/main/examples/opencode/Linuxfile): a full-screen program that is saved while it runs, and reaches the server at `http://app`

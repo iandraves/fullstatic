@@ -1,4 +1,4 @@
-// Makes one page of docs/*.md.
+// Makes one page of docs/*.md, and plain text for agents.
 import { readFileSync } from "node:fs";
 import { html } from "./code.js";
 const at = (p) => new URL(p, import.meta.url);
@@ -31,7 +31,6 @@ const cells = (l) => {
   }
   return out.map((c) => c.trim());
 };
-const NAMES = { sh: "Terminal", js: "JavaScript", dockerfile: "Linuxfile", "": "" };
 function page(name) {
   const L = readFileSync(at(`../docs/${name}.md`), "utf8").split("\n"), out = [], heads = [];
   let i = 0, title = name;
@@ -47,9 +46,7 @@ function page(name) {
       while (!L[++i].startsWith("```")) code.push(L[i]);
       i++;
       out.push(
-        `<div class="code">${m[1]
-          ? `<header>${NAMES[m[1]] ?? m[1]}<button class="copy">Copy</button></header>`
-          : ""}<pre tabindex="0">${html(code.join("\n"), m[1])}</pre></div>`
+        `<div class="code">${m[1] ? '<button class="copy">Copy</button>' : ""}<pre tabindex="0">${html(code.join("\n"), m[1])}</pre></div>`
       );
       continue;
     }
@@ -58,6 +55,7 @@ function page(name) {
       if (m[1].length === 1) title = m[2];
       else if (m[1].length === 2) heads.push([id, inline(m[2], name)]);
       out.push(`<h${m[1].length} id="${name}--${id}">${inline(m[2], name)}</h${m[1].length}>`);
+      if (m[1].length === 1) out.push(`<p class="plain"><button data-copy="docs/${name}.md">Copy this page for an agent</button><a href="docs/${name}.md">Plain text</a></p>`);
       i++;
       continue;
     }
@@ -108,7 +106,7 @@ export function docs() {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>fullstatic docs</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="docs.css">
 </head>
@@ -129,9 +127,22 @@ ${all.map((p) => `<option value="${p.name}">${p.title}</option>`).join("\n")}
 ${all.map((p, i) => `<article id="page-${p.name}" hidden>\n${p.html}\n${nextOf(i)}\n</article>`).join("\n")}
 </div>
 </main>
-<footer class="foot"><p>fullstatic, MIT licensed</p><a href="./">Home</a></footer>
+<footer class="foot"><span>MIT licensed</span><a href="llms-full.txt">All pages as plain text</a></footer>
 <script type="module" src="docs.js"></script>
 </body>
 </html>
 `;
+}
+
+const SITE = "https://iandraves.github.io/fullstatic/", REPOSITORY = "https://github.com/iandraves/fullstatic/blob/main/";
+/** A page as it is, with addresses that work anywhere. */
+const plain = (file) => readFileSync(at(`../${file}`), "utf8").replace(/\]\((?!https?:|#)([^)]+)\)/g, (_, to) => {
+  const url = new URL(to, `https://x/${file}`), path = url.pathname.slice(1);
+  return `](${/^(docs\/.*\.md|llms.*\.txt)$/.test(path) ? SITE : REPOSITORY}${path}${url.hash})`;
+});
+/** For agents: every page by itself, an index of them, and all of them in one file. */
+export function text() {
+  const files = Object.fromEntries(PAGES.map((name) => [`docs/${name}.md`, plain(`docs/${name}.md`)]));
+  const index = plain("llms.txt");
+  return { ...files, "llms.txt": index, "llms-full.txt": [index, plain("template/AGENTS.md"), ...Object.values(files)].join("\n\n---\n\n") };
 }

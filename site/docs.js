@@ -23,13 +23,14 @@ addEventListener("hashchange", show);
 show();
 
 document.addEventListener("click", async ({ target }) => {
-  const button = target.closest(".copy");
+  const button = target.closest(".copy, [data-copy]");
   if (!button) return;
+  const label = button.textContent, { copy } = button.dataset;
   try {
-    await navigator.clipboard.writeText(button.closest(".code").querySelector("pre").textContent);
+    await navigator.clipboard.writeText(copy ? await (await fetch(copy)).text() : button.parentNode.querySelector("pre").textContent);
     button.textContent = "Copied";
   } catch {
     button.textContent = "Select and copy";
   }
-  setTimeout(() => { button.textContent = "Copy"; }, 1600);
+  setTimeout(() => { button.textContent = label; }, 1600);
 });

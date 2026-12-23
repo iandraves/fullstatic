@@ -14,7 +14,7 @@ if (base !== "/" || profile) {
   // In a frame that shows another profile, keep the profile as well.
   const fix = (u: string | URL): string | undefined => {
     const t = new URL(u, location.href);
-    if (t.origin !== location.origin) return;
+    if (t.origin !== location.origin || t.protocol !== location.protocol) return; // a blob: URL has the same origin
     let changed = false;
     if (!t.pathname.startsWith(base) && t.pathname !== base.slice(0, -1)) {
       t.pathname = base + t.pathname.slice(1);
@@ -50,6 +50,31 @@ if (base !== "/" || profile) {
     if (to) { e.preventDefault(); location.href = to; }
   });
 }
+
+/** Browsers get what a download link points to without asking the service worker. The app's server is behind it, so get it here. */
+const click = HTMLAnchorElement.prototype.click;
+const ours = (a: HTMLAnchorElement | null) => !!a?.hasAttribute("download") && a.origin === location.origin && a.protocol === location.protocol;
+async function save(a: HTMLAnchorElement) {
+  const { href, download } = a, r = await fetch(href);
+  if (!r.ok) throw new Error(`The download of ${href} failed with status ${r.status}.`);
+  const [, plain, coded] = /filename="?([^";]+)|filename\*=UTF-8''([^;]+)/i.exec(r.headers.get("content-disposition") ?? "") ?? [];
+  const to = document.createElement("a");
+  to.href = URL.createObjectURL(await r.blob());
+  to.download = (coded ? decodeURIComponent(coded) : plain) || download || new URL(href).pathname.split("/").pop() || "download";
+  click.call(to);
+  setTimeout(() => URL.revokeObjectURL(to.href), 60_000);
+}
+addEventListener("click", (e) => {
+  const a = (e.target as Element | null)?.closest?.("a[download]") as HTMLAnchorElement | null;
+  if (e.defaultPrevented || !ours(a)) return;
+  e.preventDefault();
+  void save(a!);
+});
+// A link that a script made, and that is not in the page
+HTMLAnchorElement.prototype.click = function () {
+  if (!this.isConnected && ours(this)) void save(this);
+  else click.call(this);
+};
 
 const inShell = () => { try { return !!parent.document.querySelector("script#fullstatic"); } catch { return false; } };
 if (parent !== window && inShell()) {

@@ -4,7 +4,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import { findChromium } from "./chromium.mjs";
+import { findChromium, slow } from "./chromium.mjs";
 
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const dir = fileURLToPath(new URL("../examples/countersign", import.meta.url));
@@ -21,11 +21,11 @@ before(async () => {
 });
 after(async () => { await browser?.close(); server?.kill(); });
 
-test("four people, one app, no server", { timeout: 60_000 }, async () => {
+test("four people, one app, no server", { timeout: 60_000 * slow }, async () => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const errors = [];
-  ctx.setDefaultTimeout(15_000);
+  ctx.setDefaultTimeout(15_000 * slow);
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("http://localhost:4720/countersign/");
   const stage = await (await page.waitForSelector("iframe")).contentFrame();

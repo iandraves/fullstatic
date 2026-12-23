@@ -10,9 +10,11 @@ export default {
 
 TypeScript is compiled, but nothing checks the types: run `npx -p typescript tsc --noEmit` for that. HTML pages get one small script from the site itself, so a content security policy of yours has to allow `script-src 'self'`.
 
-Anything with a `fetch(request)` method can be the default export, which is how routers such as Hono are used on other platforms. You can import npm packages that run in a browser. Node's built-in modules are not available, and the build says so if you import one.
+Anything with a `fetch(request)` method can be the default export, which is how routers such as Hono are used on other platforms. You can split it into files that import each other, and import npm packages that run in a browser. Node's built-in modules are not available, and the build says so if you import one.
 
 Files in `public/` are served first. `/about` finds `about`, `about.html` or `about/index.html`. Everything else goes to your server.
+
+Downloads work as on any site: `<a href="/api/report.csv" download>`, or an answer with `content-disposition: attachment`. If `fetch` throws, the answer has status 500 and is plain text, not JSON: the error while you develop, `Internal Server Error` for visitors.
 
 - [`sql`](#sql) · [`files`](#files) · [`sh` and `linux`](#sh-and-linux) · [`terminal`](#terminal) · [`publish` and `subscribe`](#publish-and-subscribe) · [`every`](#every) · [`sites`](#sites)
 - [Accounts: `fullstatic/auth`](#accounts-fullstaticauth)
@@ -41,7 +43,7 @@ const [added] = sql`insert into users (name) values (${name}) returning *`;
 | `sql.raw(text)` | Puts text into a query as it is. Never pass user input to it. |
 | `sql.changes` | How many rows the last insert, update or delete changed. |
 
-Dates are stored as ISO text, booleans as 0 and 1, `Uint8Array` as a blob. Store other objects with `JSON.stringify`. In TypeScript, give the row type: `` sql<User>`select * from users` ``.
+Dates are stored as ISO text, booleans as 0 and 1, `Uint8Array` as a blob. Store other objects with `JSON.stringify`. A backslash in a query is written twice, as in any template string: `` like ${text} escape '\\' ``. In TypeScript, give the row type: `` sql<User>`select * from users` ``.
 
 **Migrations.** Files in `migrations/` run once each, in name order, before the server starts. Each one runs in a transaction. When you publish a new version, every visitor's database is migrated on their next visit, so never edit a file that has shipped. Add another one.
 
@@ -80,9 +82,11 @@ const { stdout, stderr, exitCode } = await sh`git -C /data/repo status`;
 const version = await sh`python3 --version`.text();
 const data = await sh`python3 analyse.py ${userInput}`.json();   // values are quoted for you
 for await (const line of sh`make -C /data/project`.lines()) {}   // as it is printed
+const small = await sh`magick - -resize 800 webp:-`.input(photo).bytes();   // a Uint8Array
+return new Response(sh`tar c -C /data .`.stream());              // sent while it runs
 ```
 
-`.lines()` waits for you: a command that prints faster than you read is held back, and it is stopped when you leave the loop. Without it, a command may print up to 64 MB.
+`.lines()` and `.stream()` wait for the reader: a command that prints faster than you read is held back, and it is stopped when you leave the loop or the visitor goes away. Otherwise, a command may print up to 64 MB.
 
 A command that fails throws a `ShellError`, with the output in `error.result`. Add `.nothrow()` to get the result instead. The other options chain in the same way: `.cwd("/srv")`, `.env({ KEY: "value" })`, `.input(textOrBytes)`, `.signal(abortSignal)`.
 
@@ -204,7 +208,7 @@ export default {
 | | |
 | --- | --- |
 | `signUp({ email, password, name, role })` | Creates an account. Passwords have 8 characters or more. Never pass a `role` that came from the request. |
-| `signIn(email, password)` | Returns `{ user, cookie }`. |
+| `signIn(email, password)` | Returns `{ user, cookie }`. A wrong password is an error that `guard` turns into a 401. |
 | `startSession(user)` | A cookie for someone you identified in another way. |
 | `signOut(request)` | Ends the session. Returns the cookie that clears it. |
 | `user(request)` | The signed-in user, or null. |
@@ -217,7 +221,17 @@ export default {
 
 Options: `defaultRole`, `sessionDays` (30), `cookie` (the cookie's name), `secure` (turn it on when `fullstatic start` runs behind HTTPS), and `onLog`.
 
-**The first admin.** Give the role to the first account: `signUp({ email, password, role: sql.value`select count(*) from users` ? undefined : "admin" })`. Or create the account in a migration's place, when the server starts and `users` is empty.
+**The first admin.** Give the role to the first account: `signUp({ email, password, role: sql.value`select count(*) from users` ? undefined : "admin" })`. Do not write a password into the app: every visitor can read it. If the app has fixed accounts, let the first visit choose the passwords:
+
+```js
+if (pathname === "/api/set-up" && !sql.value`select count(*) from users`) {
+  const { owner, viewer } = await request.json();   // two passwords
+  await auth.signUp({ email: "owner@app", password: owner, role: "owner" });
+  await auth.signUp({ email: "viewer@app", password: viewer, role: "viewer" });
+}
+```
+
+The cookie signs in every tab, but a tab that shows the sign-in form does not hear of it by itself. Tell it with a [BroadcastChannel](https://developer.mozilla.org/docs/Web/API/BroadcastChannel).
 
 **The tables.** `users`: `id`, `email`, `name`, `role`, `password`, `created_at` (text). `audit`: `id`, `at` (milliseconds since 1970), `user_id`, `action`, `target`, `allowed` (0 or 1), `detail`. Your own tables can reference `users(id)`; foreign keys are enforced.
 
@@ -225,7 +239,16 @@ Passwords are hashed with PBKDF2-SHA512 and 210,000 rounds. Session tokens are s
 
 ## In pages: `fullstatic/client`
 
-Import it in a script in `public/` that ends in `.ts`, `.tsx` or `.jsx`. Those are bundled; plain `.js` files are served as they are.
+Import it in any module script in `public/`, also in one that is written in the HTML page itself:
+
+```html
+<script type="module">
+  import { listen } from "fullstatic/client";
+  listen("/api/events", { note: console.log });
+</script>
+```
+
+Scripts that import packages are bundled, and `.ts`, `.tsx` and `.jsx` files are compiled. Link those as `.js`.
 
 | | |
 | --- | --- |
@@ -246,7 +269,7 @@ const app = await createApp();                       // or createApp("path/to/ap
 const maya = app.as("maya"), theo = app.as("theo");  // cookies of their own
 await maya.fetch("/api/sign-in", { method: "POST", body: JSON.stringify({ email, password }) });
 app.sql`select * from audit`;                        // look behind the scenes
-await app.sh("ls /data"); app.files.list();
+const { stdout, exitCode } = await app.sh("ls /data"); app.files.list();
 const live = await maya.events("/api/events");       // follow live updates
 await live.next();                                   // { topic, data }, or an error after 2 seconds
 await live.all();                                    // what else has arrived; [] proves that nothing leaked

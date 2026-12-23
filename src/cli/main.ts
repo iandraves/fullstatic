@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, watch, writeFileSync 
 import type { ServerResponse } from "node:http";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { parseArgs, styleText } from "node:util";
+import { OUT_OF_MEMORY } from "../core/linux.ts";
 import { FullstaticError } from "../core/types.ts";
 import { table } from "../core/runtime.ts";
 import { createApp, importData } from "../node/app.ts";
@@ -160,6 +161,7 @@ async function main() {
       if (script.trim()) {
         const r = await app.sh(script);
         if (o.json) console.log(JSON.stringify(r)); else { process.stdout.write(r.stdout); process.stderr.write(r.stderr); }
+        if (r.exitCode === 137) console.error(OUT_OF_MEMORY);
         process.exitCode = r.exitCode; return;
       }
       if (!process.stdin.isTTY)

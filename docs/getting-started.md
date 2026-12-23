@@ -4,6 +4,19 @@ fullstatic builds web apps whose server, database and Linux machine run in the v
 
 You need [Node](https://nodejs.org) 24.20 or newer.
 
+## With a coding agent
+
+Paste this into Claude Code, Codex, Cursor or another agent, and end it with your idea:
+
+```
+Make a new app with fullstatic: run npx https://iandraves.github.io/fullstatic/cli init my-app,
+and read my-app/AGENTS.md before you write any code. Then build this:
+```
+
+[AGENTS.md](../template/AGENTS.md) comes with every new app. It has the whole API on one page, and commands with which an agent checks its work without a browser. For questions about fullstatic itself, give your agent [llms-full.txt](https://iandraves.github.io/fullstatic/llms-full.txt): all of this documentation in one file.
+
+The rest of this page does it by hand.
+
 ## Create an app
 
 ```sh
@@ -15,9 +28,12 @@ npm run dev
 
 fullstatic is not on npm yet, so this installs it from its website. npm 12 blocks that unless you write `npx --allow-remote=all https://…`. Inside the app, the command is just `npx fullstatic`.
 
+If you use [Bun](https://bun.sh), `bun install` and `bun run dev` work as well. fullstatic itself still runs on Node.
+
 Open the address that it prints. The starter app saves notes in its database, and asks its Linux machine for its name. The page reloads when you change a file.
 
 ```
+AGENTS.md          instructions for coding agents
 server.js          the server
 public/            the pages people open
 migrations/*.sql   the database's tables

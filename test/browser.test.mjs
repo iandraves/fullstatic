@@ -7,7 +7,7 @@ import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync, spawn } from "node:child_process";
 import { chromium } from "playwright-core";
-import { findChromium } from "./chromium.mjs";
+import { findChromium, slow } from "./chromium.mjs";
 
 const dir = fileURLToPath(new URL("fixtures/kitchen", import.meta.url));
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
@@ -30,7 +30,7 @@ before(async () => {
 after(async () => { await browser?.close(); server?.kill(); });
 
 async function open(ctx, at = "", site = url) {
-  ctx.setDefaultTimeout(8000);
+  ctx.setDefaultTimeout(8000 * slow);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log("pageerror", e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/status of 4/.test(m.text())) console.log("console:", m.text()); });
@@ -45,7 +45,7 @@ const api = (frame, path, init) => frame.evaluate(async ([p, i]) => {
 }, [path, init]);
 const post = (body) => ({ method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
 
-describe("in a browser", { concurrency: 4, timeout: 40_000 }, () => {
+describe("in a browser", { concurrency: slow > 1 ? 1 : 4, timeout: 40_000 * slow }, () => {
 test("first visit: static files, server, database, cookies", async () => {
   const ctx = await browser.newContext(), { page, frame } = await open(ctx);
   assert.equal(await frame.textContent("h1"), "Kitchen sink");
@@ -62,6 +62,30 @@ test("first visit: static files, server, database, cookies", async () => {
     const r = await fetch("/style.css", { headers: { range: "bytes=0-1" } });
     return [r.status, await r.text()];
   }), [206, "h1"]);
+  await ctx.close();
+});
+
+test("downloads: links to the server, answers that are attachments, and blobs", async () => {
+  const ctx = await browser.newContext(), { page, frame } = await open(ctx);
+  const get = async (start) => {
+    const [d] = await Promise.all([page.waitForEvent("download"), frame.evaluate(start)]);
+    return [d.suggestedFilename(), readFileSync(await d.path(), "utf8")];
+  };
+  await frame.evaluate(() => {
+    globalThis.link = (props) => Object.assign(document.createElement("a"), props);
+    document.body.append(link({ id: "kept", href: "/report.csv", download: "" }), link({ id: "sent", href: "/report.csv?attach" }));
+  });
+  assert.deepEqual(await get(() => document.querySelector("#kept").click()), ["report.csv", "a,b\n1,2\n"]);
+  assert.deepEqual(await get(() => document.querySelector("#sent").click()), ["säles.csv", "a,b\n1,2\n"]);
+  assert.deepEqual(await get(() => link({ href: "/report.csv", download: "mine.csv" }).click()), ["mine.csv", "a,b\n1,2\n"]);
+  assert.deepEqual(await get(() => link({ href: URL.createObjectURL(new Blob(["made here"])), download: "blob.txt" }).click()), ["blob.txt", "made here"]);
+  assert.equal(page.url(), url);
+  await ctx.close();
+});
+
+test("scripts in a page may import packages and TypeScript", async () => {
+  const ctx = await browser.newContext(), { frame } = await open(ctx, "inline.html");
+  await frame.waitForFunction(() => document.body.dataset.inline === "function" && document.body.dataset.ts === "1");
   await ctx.close();
 });
 
@@ -99,7 +123,7 @@ test("Linux and its files survive a crash and a reload", async () => {
   const ctx = await browser.newContext();
   const { page, frame } = await open(ctx);
   const sh = (f, c) => api(f, "/api/sh", { method: "POST", body: c });
-  await sh(frame, "echo mine > /data/mine.txt; dd if=/dev/zero of=/data/zeros bs=1M count=20");
+  await sh(frame, "echo mine > /data/mine.txt; dd if=/dev/zero of=/data/zeros bs=1M count=20 conv=fsync");
   assert.match((await sh(frame, "poweroff -f; sleep 5")).text, /Linux stopped/);
   assert.match((await sh(frame, "cat /data/mine.txt")).text, /mine/);
   await page.waitForTimeout(500);
@@ -269,7 +293,7 @@ test("dev: reloads on a change, shows a build error, recovers when it is undone"
   write("server.js", good); write("public/index.html", "<!doctype html><p id=v>one</p>");
   const p = spawn(process.execPath, [cli, "dev", "--dir", root, "--port", "4714"], { stdio: ["ignore", "ignore", "pipe"] });
   await new Promise((r) => p.stderr.on("data", (d) => /ready/.test(d) && r()));
-  const ctx = await browser.newContext(), page = await ctx.newPage(); ctx.setDefaultTimeout(8000);
+  const ctx = await browser.newContext(), page = await ctx.newPage(); ctx.setDefaultTimeout(8000 * slow);
   try {
     await page.goto("http://localhost:4714/");
     const shows = (t) => page.waitForFunction(
@@ -365,7 +389,7 @@ test("plain hosts: no range requests, index.html for every path", async () => {
   });
   await new Promise((r) => host.listen(0, r));
   const ctx = await browser.newContext();
-  ctx.setDefaultTimeout(8000);
+  ctx.setDefaultTimeout(8000 * slow);
   const page = await ctx.newPage(), site = `http://localhost:${host.address().port}/`;
   await page.goto(`${site}some/deep/link?x=1`);
   const frame = await (await page.waitForSelector("iframe")).contentFrame(); await frame.waitForLoadState();
