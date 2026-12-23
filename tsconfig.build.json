@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": false, "emitDeclarationOnly": true, "declaration": true, "rewriteRelativeImportExtensions": true, "allowImportingTsExtensions": true, "rootDir": "src", "outDir": "dist/types" },
+  "include": ["src/server.ts", "src/client.ts", "src/auth.ts", "src/test.ts", "src/terminal.ts", "src/css.d.ts"]
+}

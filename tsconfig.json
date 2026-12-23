@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target": "es2024", "module": "preserve", "moduleResolution": "bundler", "lib": ["es2025", "dom", "dom.iterable", "dom.asynciterable", "esnext.disposable"],
+    "strict": true, "noUncheckedIndexedAccess": true, "noImplicitOverride": true, "allowImportingTsExtensions": true, "noEmit": true, "skipLibCheck": true, "types": ["node"], "paths": { "fullstatic/server": ["./src/server.ts"] }
+  },
+  "include": ["src"]
+}

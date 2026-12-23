@@ -1,0 +1,2 @@
+# The app's Linux machine. Add programs with RUN apk add, or delete this file if you don't need Linux.
+FROM alpine

@@ -1,0 +1,76 @@
+# Linuxfile
+
+A `Linuxfile` next to `server.js` gives the app a Linux machine. If you have written a Dockerfile, you know it already.
+
+```dockerfile
+FROM alpine
+RUN apk add --no-cache python3 git
+WORKDIR /app
+COPY jobs/ .
+ENV LANG=C.UTF-8
+```
+
+| Instruction | |
+| --- | --- |
+| `FROM alpine` | The only base for now. |
+| `RUN command` | Runs in a shell while you build. The network is available. |
+| `COPY from… to` | Copies files or directories from your project. |
+| `WORKDIR dir` | Where commands run, here and in `sh`. |
+| `ENV NAME=value` | For later steps and for `sh`. |
+| `USER name` | For later steps and for `sh`. The default is root. |
+| `CMD command` | A program that is already running when the machine resumes. |
+| `EXPOSE port` | The port `CMD` listens on. The build waits until it answers. |
+| `HEALTHCHECK CMD command` | The build also waits until this command succeeds. Use it to warm the program up. |
+| `MEMORY 512` | Megabytes, from 64 to 2032. The default is 256. |
+
+Lines can continue with `\`, and `#` starts a comment. Volumes, stages and other bases are not supported; the build names the line if you use one.
+
+## Built once, resumed everywhere
+
+The build starts the machine on your computer, runs the steps, and saves the *running* machine: its memory, its disk and its processes. Browsers resume it from there. So a server that takes seconds to start costs a visitor nothing:
+
+```dockerfile
+COPY app/ /app/
+CMD python3 -m http.server 8000 -d /app   # already listening when the machine resumes
+EXPOSE 8000
+```
+
+`HEALTHCHECK` can do more than check. Its command runs before the machine is saved, so what it warms up stays warm. The [opencode example](../examples/opencode/Linuxfile) sends its server a first message that way.
+
+Do slow preparation in a `RUN` step too, such as compiling Python files with `python3 -m compileall`.
+
+Each step is cached in `.fullstatic/cache`, and a build only repeats what comes after the first change.
+
+What the steps leave in memory is part of the download. Use `--no-cache` with `apk add`, and delete what you do not need in the same step.
+
+## An app with only a Linuxfile
+
+Without a `server.js`, requests go to the port in `EXPOSE`. An existing server in any language works, at Linux speed: slower than a `server.js`, and visitors wait for the whole machine to download.
+
+## What is kept
+
+`/data` is kept between visits and shared with the server. Everything else in the machine starts from the saved state each time, as a container does.
+
+If the machine crashes, for example because it runs out of memory, the command that was running fails, and the next one starts the machine again.
+
+SQLite databases in `/data` work in the default journal mode. For a write-ahead log, set `pragma locking_mode = exclusive` first, because programs cannot share memory through `/data`.
+
+## Your server, from Linux
+
+Programs reach the app's own server at `http://app`:
+
+```sh
+curl http://app/api/parcels
+```
+
+That is also the way to give one program access to one site: let it call `http://app/…`, and send the request on with `fetch()` in `server.js`. The [Claude Code example](../examples/claude-code/server.js) does that, and adds an API key that Linux never sees.
+
+## Network
+
+While you build, Linux can reach the internet. In the browser it cannot, because browsers do not let pages open network connections of their own. If your app needs it, run a [Wisp](https://github.com/MercuryWorkshop/wisp-protocol) proxy and put its address in [fullstatic.json](cli.md#fullstaticjson) as `"wisp": "wss://…"`. The proxy sees that traffic and pays for it. This setting is passed to the engine as it is, and fullstatic's tests do not cover it yet. For HTTP requests to sites that allow them, use `fetch()` in `server.js` instead; it needs no proxy.
+
+## Architecture
+
+The machine is 64-bit ARM (`aarch64`), with one processor. Alpine uses musl instead of glibc, so prebuilt binaries for other distributions may not run. `node`, `bun`, `uv`, `claude` and `opencode` are downloaded when they are first used, so call them once in a `RUN` step.
+
+Compilers work, and are slow: `go build` takes more than a minute the first time.

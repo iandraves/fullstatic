@@ -1,0 +1,6 @@
+FROM alpine
+RUN apk add --no-cache python3
+WORKDIR /srv
+RUN echo '<h1>python says hi</h1>' > index.html
+EXPOSE 8000
+CMD python3 -m http.server 8000

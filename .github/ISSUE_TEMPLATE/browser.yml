@@ -1,0 +1,17 @@
+name: Browser report
+description: Tell us how fullstatic does in your browser or on your phone, also when it works
+labels: [browser]
+body:
+  - type: input
+    attributes: { label: Browser and device, placeholder: "Safari 27 on iPhone 17" }
+    validations: { required: true }
+  - type: checkboxes
+    attributes:
+      label: What works on https://iandraves.github.io/fullstatic/
+      options:
+        - label: Deploy starts the app
+        - label: The database answers a query
+        - label: The Linux shell runs a command
+        - label: It opens again without a network
+  - type: textarea
+    attributes: { label: Errors, description: "What the page or the browser's console says" }

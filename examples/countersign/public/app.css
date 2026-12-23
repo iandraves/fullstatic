@@ -1,0 +1,29 @@
+body { background: var(--paper); height: 100vh; overflow: hidden; }
+#app { height: 100%; display: flex; flex-direction: column; }
+header { display: flex; align-items: center; gap: 4px; padding: 0 14px; height: 46px; flex: none; background: var(--mine); }
+header .who { flex: 1; min-width: 0; line-height: 1.2; } header .who > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } header .who b { font-weight: 650; } header .who span { font-size: 12px; opacity: .75; }
+nav { display: flex; gap: 2px; flex: none; }
+nav button { border: 0; background: none; padding: 5px 10px; border-radius: 7px; } nav button:hover { background: #0000000f; } nav button[aria-current="page"] { background: light-dark(#ffffffb0, #ffffff26); font-weight: 600; }
+.bar { display: flex; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); flex: none; }
+input, select { background: var(--paper); border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; min-width: 0; }
+.bar input { flex: 1; }
+.primary, .act { border: 0; border-radius: 7px; padding: 5px 12px; font-weight: 600; white-space: nowrap; }
+.primary { background: var(--ink); color: var(--paper); } .primary:hover { opacity: .88; }
+.act { background: var(--good-bg); color: var(--good); } .act.reject { background: none; color: var(--bad); padding-inline: 6px; } .act:hover { filter: brightness(.95); }
+main { flex: 1; overflow: auto; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; align-items: center; gap: 12px; padding: 7px 14px; border-bottom: 1px solid var(--line); }
+.row:hover { background: var(--hover); }
+.row .what { min-width: 0; } .row .what b { font-weight: 550; } .row .what > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row small { color: var(--soft); font-size: 12px; } .row small.flag { color: var(--wait); }
+.row .amount { text-align: right; font-weight: 600; } .row .side { min-width: 92px; display: flex; justify-content: flex-end; gap: 2px; }
+.new { animation: arrive 1.4s ease-out; } @keyframes arrive { 0%, 40% { background: var(--mine); } }
+.chip { font-size: 12px; font-weight: 550; padding: 2px 9px; border-radius: 99px; background: var(--hover); color: var(--soft); white-space: nowrap; }
+.chip.approved, .chip.paid { background: var(--good-bg); color: var(--good); } .chip.rejected { background: var(--bad-bg); color: var(--bad); } .chip.submitted, .chip.countersign { background: var(--wait-bg); color: var(--wait); }
+.empty { padding: 40px 14px; color: var(--soft); text-align: center; }
+.form { display: grid; grid-template-columns: 1fr 100px 110px auto; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--hover); }
+.toast { position: fixed; left: 14px; right: 14px; bottom: 14px; padding: 10px 14px; border-radius: 9px; background: var(--bad-bg); color: var(--bad); font-weight: 550; animation: up .2s ease-out; } .toast.ok { background: var(--good-bg); color: var(--good); } @keyframes up { from { transform: translateY(12px); opacity: 0; } }
+.signin { margin: auto; width: min(320px, 90vw); display: grid; gap: 10px; } .signin h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -.02em; }
+.bars { padding: 12px 14px; display: grid; gap: 14px; } .bars h2 { font-size: 13px; margin: 0; color: var(--soft); font-weight: 550; }
+.month { display: flex; align-items: flex-end; gap: 4px; height: 90px; } .month i { flex: 1; background: var(--c3); border-radius: 3px 3px 0 0; min-height: 2px; } .month i:hover { background: var(--blue); }
+.dept { display: grid; grid-template-columns: 130px 1fr 90px; gap: 10px; align-items: center; } .dept i { height: 10px; border-radius: 3px; background: var(--c3); } .dept span:last-child { text-align: right; }
+@media (max-width: 480px) { .row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; } .row .what { grid-row: span 2; } .row .side { min-width: 0; } header { padding: 0 8px 0 12px; } nav button { padding: 5px 7px; font-size: 13px; } .form { grid-template-columns: 1fr 1fr; } header .who span { display: none; } }

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>opencode in a tab</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<form id="form">
+  <label for="key">Anthropic API key</label>
+  <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+  <button>Use this key</button>
+  <p id="note">It is sent to api.anthropic.com and nowhere else, and forgotten when the tab closes.</p>
+</form>
+<div id="terminal"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

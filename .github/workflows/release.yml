@@ -1,0 +1,19 @@
+# A tag such as v0.1.0 makes a release with the package that new apps install.
+name: Release
+on:
+  push: { tags: ["v*"] }
+permissions: { contents: write }
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:node
+      - run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      - run: npm pack --ignore-scripts
+      - run: gh release create "$GITHUB_REF_NAME" fullstatic-*.tgz --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }

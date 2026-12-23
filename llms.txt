@@ -1,0 +1,22 @@
+# fullstatic
+
+> Ship the full stack. Host none of it. Full-stack apps that run entirely in the visitor's browser: a server (`export default { fetch }`), SQLite, accounts and roles, and a real Alpine Linux machine, deployed as static files. The same app also runs on Node with `fullstatic start`.
+
+Key facts: `sql` is synchronous and tagged (`` sql`select * from t where id = ${id}` ``). `sh` runs commands in Linux and is async. Each visitor has a private copy of the app and its data; nothing is shared between visitors. Never put secrets in a browser build. Check work without a browser: `npx fullstatic fetch /path --as user --json`, `npx fullstatic sql "…"`, `npx fullstatic sh "…"`, `npm test`.
+
+## Docs
+
+- [Building an app: one page for agents](template/AGENTS.md)
+- [Getting started](docs/getting-started.md): create, change, test and publish an app
+- [Server API](docs/server.md): sql, files, sh, terminal, events, sites, auth, client, tests
+- [Linuxfile](docs/linuxfile.md): the Linux machine, in Dockerfile syntax
+- [Command line and configuration](docs/cli.md)
+- [Deploying](docs/deploying.md)
+- [How it works](docs/how-it-works.md)
+- [Security and limits](docs/security-and-limits.md)
+
+## Examples
+
+- [Dispatch](examples/dispatch/server.js): a complete small app, with SQL, Python and live updates
+- [Countersign](examples/countersign/server.ts): roles, an audit log, live updates and a Python job
+- [Claude Code](examples/claude-code/server.js) and [opencode](examples/opencode/Linuxfile): a full-screen program on a page, that reaches the server at `http://app`

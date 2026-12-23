@@ -1,0 +1,7 @@
+# The Linux half of Countersign: month-end close is a Python job.
+FROM alpine
+RUN apk add --no-cache python3
+WORKDIR /srv
+COPY jobs/ /srv/
+# Compile the job now, so that visitors resume a machine that has it ready.
+RUN python3 -m compileall -q /srv && python3 -c "import csv, json, math, statistics, html, collections"

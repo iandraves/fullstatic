@@ -1,0 +1,11 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    groups: { all: { patterns: ["*"] } }
+    # Pinned: snapshots only work with the kernel that made them. Update it by hand, and run all the tests.
+    ignore: [{ dependency-name: unkernel }]

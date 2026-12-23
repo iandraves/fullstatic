@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="./">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>%NAME%</title>
+%ICON%
+<link rel="modulepreload" href="_fullstatic/page.js?v=%VERSION%">
+<script>
+// What the worker is going to ask for, at once. A preload link would do, but browsers warn about it: they do not see the worker use it.
+for (const f of ["sqlite3.wasm.gz", "worker.js"]) fetch("_fullstatic/" + f + "?v=%VERSION%").then((r) => r.arrayBuffer()).catch(() => {});
+</script>
+<script type="application/json" id="fullstatic">%MANIFEST%</script>
+<style>
+  :root { color-scheme: light dark; --bg: %BACKGROUND%; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; }
+  .ready iframe { opacity: 1; }
+  #status { position: fixed; inset: 0; display: grid; place-content: center; gap: 16px; padding: 24px; font: 16px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; color: light-dark(#5f5f64, #a3a3a7); }
+  .ready:not(.failed) #status { display: none; }
+  .failed #status { background: #0e0e0f; color: #f1f1f2; z-index: 5; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: start; padding: 8vmin; }
+  #status > * { min-width: 0; } #status strong { font-size: clamp(28px, 5vw, 52px); font-weight: 500; line-height: 1.05; letter-spacing: -.035em; max-width: 14em; }
+  #status pre { margin: 0; max-width: min(84vw, 900px); max-height: 50vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: #222224; padding: 16px 20px; font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace; }
+  #status button { font: inherit; font-weight: 500; color: #0e0e0f; background: #f4f4f5; border: 0; padding: 12px 20px; cursor: pointer; }
+  #inspect { position: fixed; right: 16px; bottom: 16px; z-index: 3; width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: #161617; color: #f1f1f2; cursor: pointer; }
+  #inspect[hidden] { display: none; } #inspect:hover { background: #333336; }
+  #inspect:focus-visible, #status button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<div id="status" role="status"></div>
+<noscript>This app runs entirely in your browser, so it needs JavaScript.</noscript>
+<script>
+// Some hosts answer deep links with this page, where the path above does not lead to the site.
+async function find() {
+  // The page that this writes keeps the flag: one that does not load either must not look again.
+  if (window.found) { document.body.textContent = "Some files of this site are missing."; return; }
+  const parts = location.pathname.split("/").slice(1, -1);
+  for (let i = 0; i <= parts.length; i++) {
+    const base = "/" + parts.slice(0, i).map((p) => p + "/").join("");
+    // Not just any answer: some hosts send a page for every path.
+    const js = await fetch(base + "_fullstatic/page.js?v=%VERSION%").catch(() => {});
+    if (!js || !js.ok || !(js.headers.get("content-type") || "").includes("javascript")) continue;
+    const text = await (await fetch(base + "_fullstatic/shell.html")).text();
+    window.found = true; document.open(); document.write(text.replace('<base href="./">', '<base href="' + base + '">')); document.close();
+    return;
+  }
+  document.body.textContent = "Not found";
+}
+</script>
+<script type="module" src="_fullstatic/page.js?v=%VERSION%" onerror="find()"></script>
+</body>
+</html>

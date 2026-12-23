@@ -1,0 +1,13 @@
+name: Bug
+description: Something does not work as the documentation says
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What happened, description: "And what you expected instead. The smallest app that shows it helps most." }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: How to repeat it, placeholder: "npx fullstatic fetch /api/…", render: sh }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Where, placeholder: "Chrome 149 on macOS, or Node 26. fullstatic 0.1.0" }
+    validations: { required: true }
