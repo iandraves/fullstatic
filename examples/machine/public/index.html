@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A computer in a tab</title>
+<meta name="description" content="A C program, its compiler and a real Linux, all running in this browser tab. Change the code and watch.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="picture" width="480" height="270" role="img" aria-label="A flight over mountains and lakes, painted by the program"></canvas>
+<canvas id="static" aria-hidden="true"></canvas>
+
+<header id="title">
+  <h1>A whole computer, in this tab</h1>
+  <p>Linux compiles this program and runs it, right here. Drag a number.</p>
+</header>
+
+<nav id="show" aria-label="Show">
+  <button data-show="code" aria-pressed="true">Code</button>
+  <button data-show="terminal" aria-pressed="false">Terminal</button>
+</nav>
+
+<section class="panel" id="code" aria-label="Code">
+  <header>
+    <b>flight.c</b>
+    <span id="state" role="status"></span>
+    <button id="share" title="Copy a link that contains the program">Share</button>
+  </header>
+  <div class="editor">
+    <div class="paper"><pre id="ink" aria-hidden="true"></pre><textarea id="text" aria-label="flight.c" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></div>
+  </div>
+  <footer>
+    <button id="older" aria-label="Older version">←</button>
+    <span id="version"></span>
+    <button id="newer" aria-label="Newer version">→</button>
+    <span class="hint">Every version that worked is in the database.</span>
+  </footer>
+</section>
+
+<section class="panel" id="terminal" aria-label="Terminal">
+  <div class="shell" id="shell"></div>
+  <footer id="tries" aria-label="Commands to try">
+    <button data-type="htop">htop</button>
+    <button data-type="vim flight.c">vim flight.c</button>
+    <button data-type="claude">claude</button>
+    <button data-type="python3">python3</button>
+    <button data-type="rm -rf /*" class="harm">rm -rf /*</button>
+    <button data-type=":(){ :|:&amp; };:" class="harm">:(){ :|:&amp; };:</button>
+  </footer>
+</section>
+<script type="module" src="main.js"></script>
+</body>
+</html>

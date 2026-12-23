@@ -1,0 +1,22 @@
+#!/bin/sh
+# agent <name> <package on npm> <program in it>: brings a coding agent into this machine.
+# Linux has no network in a browser, so the app's server does the downloading. See agents.js.
+name=$1 home=/opt/$2 program=/opt/$2/package/$3
+
+if [ ! -x "$program" ]; then
+  rm -rf /opt/* # there is room for one
+  mkdir -p "$home"
+  (wget -qO- "http://app/npm/$2" | tar x -C "$home" && chmod +x "$program") &
+  while kill -0 $! 2> /dev/null; do
+    printf '\r\033[KGetting %s from npm: %s MB' "$name" "$(du -sm "$home" | cut -f 1)"
+    sleep 0.2
+  done
+  echo
+  wait $! || { rm -rf "$home"; echo "That did not work. Is this browser online?"; exit 1; }
+fi
+
+if [ "$(wget -qO- http://app/api/key)" = missing ]; then
+  printf '\nYour Anthropic API key. It stays in this tab and goes only to Anthropic.\nPress Enter to look around without one: '
+  stty -echo; read -r key; stty echo; echo
+  [ -z "$key" ] || wget -qO- --post-data "$key" http://app/api/key > /dev/null
+fi

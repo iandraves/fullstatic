@@ -1,0 +1,8 @@
+{
+  "hasCompletedOnboarding": true,
+  "theme": "dark",
+  "customApiKeyResponses": { "approved": ["not-needed"], "rejected": [] },
+  "projects": {
+    "/data": { "hasTrustDialogAccepted": true, "hasCompletedProjectOnboarding": true }
+  }
+}

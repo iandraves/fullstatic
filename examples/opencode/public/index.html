@@ -3,17 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>opencode in a tab</title>
-<link rel="stylesheet" href="style.css">
+<title>opencode in a browser</title>
+<style>
+  :root { color-scheme: dark; }
+  body { height: 100dvh; box-sizing: border-box; margin: 0; padding: 12px; background: #0a0a0a; }
+</style>
 </head>
 <body>
-<form id="form">
-  <label for="key">Anthropic API key</label>
-  <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
-  <button>Use this key</button>
-  <p id="note">It is sent to api.anthropic.com and nowhere else, and forgotten when the tab closes.</p>
-</form>
-<div id="terminal"></div>
-<script type="module" src="main.js"></script>
+<script type="module">
+  import { terminal } from "fullstatic/terminal";
+  terminal(document.body, "/api/terminal", { theme: { background: "#0a0a0a" } }).focus();
+</script>
 </body>
 </html>

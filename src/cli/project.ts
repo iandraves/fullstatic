@@ -82,11 +82,13 @@ export async function loadProject(dir: string, opts: {
     );
   }
 
-  const bundle = async (entry: string, platform: "browser") => {
+  const bundle = async (entry: string, platform: "browser", inline?: string) => {
     try {
       const r = await esbuild(
         {
-          entryPoints: [entry],
+          ...(inline === undefined
+            ? { entryPoints: [entry] }
+            : { stdin: { contents: inline, resolveDir: dirname(entry), sourcefile: relative(root, entry), loader: "js" as const } }),
           bundle: true,
           write: false,
           format: "esm",
@@ -117,16 +119,32 @@ export async function loadProject(dir: string, opts: {
     linuxfile && opts.image !== false ? buildImage(root, linuxfile, cache, opts.progress, opts.onOutput) : undefined,
   ]);
 
+  // Browsers cannot find an import by the name of a package. Scripts without one are served as they are.
+  const named = (code: string) => /^\s*(?:import|export)\b[^"';]*["'](?![./]|https?:|data:|blob:)/m.test(code);
+  /** Scripts written in the page itself are bundled as well, and `src="main.ts"` finds the file that comes out of it. */
+  const page = async (f: string) => {
+    const html = readFileSync(f, "utf8"), parts: string[] = [];
+    let at = 0;
+    for (const m of html.matchAll(/<script\b([^>]*)>([^]*?)<\/script>/gi)) {
+      const [all, attributes, code] = m as unknown as [string, string, string];
+      const tag = attributes.replace(/(\bsrc\s*=\s*["']?(?!https?:|\/\/)[^"'\s>]+)\.(?:tsx?|jsx)(?=["'\s?]|$)/i, "$1.js");
+      const own = /\btype\s*=\s*["']?module/i.test(tag) && !/\bsrc\s*=/i.test(tag) && named(code);
+      if (tag === attributes && !own) continue;
+      const body = own ? `\n${(await bundle(f, "browser", code)).replaceAll("</script", "<\\/script")}` : code;
+      parts.push(html.slice(at, m.index), `<script${tag}>${body}</script>`);
+      at = m.index + all.length;
+    }
+    return parts.length ? new TextEncoder().encode(parts.join("") + html.slice(at)) : f;
+  };
+
   const files = new Map<string, string | Uint8Array>();
   if (existsSync(publicDir)) {
     for (const f of walk(publicDir, (rel) => /(^|\/)\.(DS_Store|git)/.test(rel))) {
       const url = `/${relative(publicDir, f).split("\\").join("/")}`;
       if (/\.(tsx?|jsx)$/.test(f) && !f.endsWith(".d.ts"))
         files.set(url.replace(/\.\w+$/, ".js"), new TextEncoder().encode(await bundle(f, "browser")));
-      // Browsers cannot find an import by the name of a package. Scripts without one are served as they are.
-      else if (
-        /\.m?js$/.test(f) && /^\s*(?:import|export)\b[^"';]*["'](?![./]|https?:|data:|blob:)/m.test(readFileSync(f, "utf8"))
-      ) files.set(url, new TextEncoder().encode(await bundle(f, "browser")));
+      else if (/\.m?js$/.test(f) && named(readFileSync(f, "utf8"))) files.set(url, new TextEncoder().encode(await bundle(f, "browser")));
+      else if (/\.html?$/.test(f)) files.set(url, await page(f));
       else files.set(url, f);
     }
   }

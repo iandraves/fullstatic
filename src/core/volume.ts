@@ -33,7 +33,7 @@ export class Volume {
   #root = this.#node("dir", 0o755, "");
   #dirty = new Set<Node>();
   #timer: any;
-  #delay = 20;
+  #delay = 20; #commitMs = 0;
   #store?: { driver: SqlDriver; put: SqlStatement; remove: SqlStatement; putChunk: SqlStatement; removeChunks: SqlStatement };
   #watchers = new Set<(path: string) => void>();
   #news = new Set<string>();
@@ -339,8 +339,12 @@ export class Volume {
     this.#timer ??= setTimeout(() => {
       this.#timer = undefined;
       const t = performance.now();
-      // Large changes are saved a little at a time, so that the server keeps answering.
-      try { this.#save(t + 12); this.error = undefined; this.#delay = Math.max(20, performance.now() - t); }
+      // Large changes are saved a little at a time, so that the server keeps answering. Where a commit takes long,
+      // each one takes more with it.
+      try {
+        this.#save(t + Math.min(100, Math.max(12, this.#commitMs))); this.error = undefined;
+        this.#delay = Math.min(60, Math.max(20, performance.now() - t));
+      }
       catch (e) {
         if (!this.error)
           console.error(`Changes in /data could not be saved. They are kept in memory and tried again. ${(e as Error).message}`);
@@ -380,7 +384,7 @@ export class Volume {
         }
         done.push(n);
       }
-      s.driver.exec("commit");
+      const t = performance.now(); s.driver.exec("commit"); this.#commitMs = performance.now() - t;
     } catch (e) { try { s.driver.exec("rollback"); } catch { /* the engine did it already */ } throw e; }
     for (const [n, list] of wrote) { n.saved = true; for (const i of list) n.unsaved.delete(i); }
     for (const n of done) { this.#dirty.delete(n); n.cut = false; n.saved = true; }

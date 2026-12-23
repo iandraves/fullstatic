@@ -1,0 +1,6 @@
+#!/bin/sh
+agent opencode opencode-linux-arm64-musl bin/opencode || exit
+echo "Starting. In a browser that takes half a minute."
+export OPENCODE_DISABLE_MODELS_FETCH=1 OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_DISABLE_LSP_DOWNLOAD=1 OPENCODE_DISABLE_FFF=1
+export OPENCODE_FAST_BOOT=1 OPENCODE_MODELS_PATH=/root/.config/opencode/models.json BUN_JSC_useDFGJIT=0 ANTHROPIC_API_KEY=not-needed
+exec /opt/opencode-linux-arm64-musl/package/bin/opencode "$@"

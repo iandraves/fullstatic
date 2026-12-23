@@ -7,6 +7,7 @@
 import { Terminal, type ITerminalOptions } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import css from "@xterm/xterm/css/xterm.css";
+import { blocks, BLOCKS_RANGE } from "./blocks.ts";
 
 export interface TerminalLook extends ITerminalOptions {
   /** How to reach the server, if not with the page's own fetch: to add a header, for example. */
@@ -20,6 +21,27 @@ export interface TerminalView {
   close(): void;
   /** The xterm.js terminal behind it. */
   readonly xterm: Terminal;
+}
+
+/** Gives lines, boxes and blocks the exact size of this terminal's cells. */
+function fitBlocks(term: Terminal, family: string) {
+  const screen = term.element?.querySelector<HTMLElement>(".xterm-screen"), row = screen?.querySelector<HTMLElement>(".xterm-rows > div");
+  const w = parseFloat(screen?.style.width ?? "") / term.cols, h = parseFloat(row?.style.height ?? ""), size = term.options.fontSize!;
+  if (!(w > 0 && h > 0)) return;
+  const name = `fullstatic ${size} ${w.toFixed(3)} ${h}`, all = `"${name}", ${family}`;
+  if (term.options.fontFamily === all) return;
+  if (![...document.fonts].some((f) => f.family.replaceAll('"', "") === name)) {
+    const probe = document.createElement("div"), mark = document.createElement("span");
+    probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${size}px ${family};line-height:${h}px`;
+    mark.style.cssText = "display:inline-block;width:0;height:0";
+    probe.append("x", mark);
+    screen!.append(probe);
+    const face = new FontFace(name, blocks(w, h, mark.offsetTop, size), { unicodeRange: BLOCKS_RANGE });
+    probe.remove();
+    document.fonts.add(face);
+    void face.load().catch(() => {});
+  }
+  term.options.fontFamily = all;
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -46,7 +68,7 @@ export function terminal(
     into.append(s);
   }
   const term = new Terminal({
-    fontFamily: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace", fontSize: 14, lineHeight: 1.25, cursorBlink: false,
+    fontFamily: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace", fontSize: 14, lineHeight: 1.1, cursorBlink: false,
     theme: {
       background: "#0e0e0f",
       foreground: "#e8e8ea",
@@ -118,8 +140,11 @@ export function terminal(
   term.onResize(() => { if (id) void resize(); });
   // A box of its own, so that padding around it does not count as room for text.
   const box = document.createElement("div"); box.style.height = "100%"; element.append(box);
-  term.open(box); fit.fit(); void go();
-  const watch = new ResizeObserver(() => { if (box.offsetWidth && box.offsetHeight) fit.fit(); });
+  term.open(box);
+  const family = term.options.fontFamily!, size = () => { fit.fit(); fitBlocks(term, family); };
+  size();
+  void go();
+  const watch = new ResizeObserver(() => { if (box.offsetWidth && box.offsetHeight) size(); });
   watch.observe(box);
   return {
     focus: () => term.focus(), type, xterm: term,

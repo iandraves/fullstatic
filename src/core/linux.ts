@@ -93,6 +93,45 @@ export class ShellCommand implements PromiseLike<ShellResult> {
     const exitCode = await ended;
     if (exitCode !== 0 && this.#throws) throw new ShellError(this.command, { stdout: "", stderr: all, exitCode });
   }
+  /**
+   * Standard output as bytes, while the command prints them: `new Response(sh`…`.stream())`.
+   * The command waits for its reader, and is stopped when the reader leaves.
+   */
+  stream(): ReadableStream<Uint8Array> {
+    let left = false;
+    const running = lazy(async () => {
+      const p = await this.linux.stream(this.command, this.#opts, true);
+      if (left) p.kill();
+      return { ...p, reader: p.output.getReader() };
+    });
+    return new ReadableStream({
+      pull: async (c) => {
+        const { reader, ended, errors } = await running();
+        const { done, value } = await reader.read();
+        if (!done) return c.enqueue(value);
+        const exitCode = await ended;
+        if (exitCode !== 0 && this.#throws) throw new ShellError(this.command, { stdout: "", stderr: await errors, exitCode });
+        c.close();
+      },
+      cancel: async () => { left = true; if (running.called) (await running()).kill(); },
+    }, { highWaterMark: 0 });
+  }
+}
+
+/** A function that does its work once, at the first call. */
+function lazy<T>(work: () => Promise<T>) {
+  let result: Promise<T> | undefined;
+  const get = () => { get.called = true; return result ??= work(); };
+  get.called = false;
+  return get;
+}
+/** The end of what a program says. */
+async function tail(s: ReadableStream<Uint8Array> | undefined) {
+  const dec = new TextDecoder();
+  let all = "";
+  try { if (s) for await (const chunk of iterate(s)) all = (all + dec.decode(chunk, { stream: true })).slice(-4000); }
+  catch { /* the machine has stopped */ }
+  return all;
 }
 
 async function* iterate(s: ReadableStream<Uint8Array>) {
@@ -296,8 +335,10 @@ export class Linux {
     return { stdout: r.stdout, stderr: r.stderr, exitCode };
   }
 
-  async stream(command: string, opts: ShellOptions = {}): Promise<{
+  /** Starts a command. "apart" keeps its errors out of the output. */
+  async stream(command: string, opts: ShellOptions = {}, apart = false): Promise<{
     output: ReadableStream<Uint8Array>;
+    errors: Promise<string>;
     ended: Promise<number>;
     kill: () => void
   }> {
@@ -305,9 +346,9 @@ export class Linux {
     let t = 0;
     const p = await this.#run((m) => {
       t = performance.now();
-      return m.spawn("sh", ["-c", `exec 2>&1\n${command}`], { ...this.#opts({ ...opts, input: undefined, signal: undefined }), pty: false });
+      return m.spawn("sh", ["-c", apart ? command : `exec 2>&1\n${command}`], { ...this.#opts({ ...opts, input: undefined, signal: undefined }), pty: false });
     });
-    p.stderr?.cancel?.().catch(() => {});
+    const errors = tail(p.stderr);
     const w = p.stdin.getWriter();
     if (input !== undefined) w.write(typeof input === "string" ? new TextEncoder().encode(input) : input).catch(() => {});
     w.close().catch(() => {});
@@ -319,7 +360,7 @@ export class Linux {
       return code;
     });
     ended.catch(() => {});
-    return { output: p.stdout, ended, kill };
+    return { output: p.stdout, errors, ended, kill };
   }
 
   /** A program on a terminal of its own; without a command, a login shell. */

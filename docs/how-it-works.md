@@ -35,7 +35,7 @@ The snapshot, the kernel and the base system load in the background after your p
 
 - **The database** is SQLite on the origin's private file system, through [synchronous access handles](https://sqlite.org/wasm/doc/trunk/persistence.md). One worker owns the file, which allows a write-ahead log in exclusive mode, and queries without any locking between processes.
 - **`/data`** lives in memory, where the server and Linux both reach it without copying through a disk. Changes are written to a second SQLite database a moment later, in one transaction.
-- **Durability.** A crash of the tab or the worker loses nothing that was committed to the database. As with any SQLite in this mode (`synchronous = normal`), losing power can undo the last few transactions, but does not corrupt the file. Files in `/data` can lose the last moment of changes.
+- **Durability.** A crash of the tab or the worker loses nothing that was committed to the database. As with any SQLite in this mode (`synchronous = normal`), losing power can undo the last few transactions, but does not corrupt the file. Files in `/data` are saved in the background, starting within 20 ms, so a crash can lose the last moment of changes, or the last seconds of a very large file. What a program has written with `fsync` is on disk.
 - **Persistence.** fullstatic asks the browser to protect the storage from being cleared when the disk is full. If the browser has no such storage, as in some private windows, the app runs in memory and `/__fullstatic/status` says `"persistent": false`.
 
 ## Several tabs

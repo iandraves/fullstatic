@@ -1,38 +1,26 @@
-// Linux has no network in a browser. It can reach this server as http://app, and the server sends its requests on.
+// Linux has no network in a browser, but it can reach this server as http://app, and the server can use fetch().
 import { terminal } from "fullstatic/server";
 
-// Only in memory: it is gone when the tab closes. Programs in Linux can use it, but not read it.
-let key = "";
+const PASS = ["content-type", "x-api-key", "anthropic-version", "anthropic-beta"];
 
 export default {
   async fetch(request) {
     const { pathname, search } = new URL(request.url);
 
-    if (pathname === "/api/terminal") return terminal(request, { command: "opencode --server http://127.0.0.1:4096" });
+    // opencode has been running since the build. This shows it, or starts it again if it was closed.
+    if (pathname === "/api/terminal") return terminal(request, { command: "tmux new-session -A -s main opencode" });
 
-    if (pathname === "/api/key") {
-      key = (await request.text()).trim();
-      return new Response(null, { status: 204 });
-    }
-
+    // Its questions to the model, with the key that was entered in opencode
     if (pathname.startsWith("/anthropic/")) {
-      if (!key) return refuse("Enter your API key above the terminal, then try again.");
-      const headers = { "x-api-key": key, "anthropic-dangerous-direct-browser-access": "true" };
-      for (const name of ["content-type", "anthropic-version", "anthropic-beta"]) {
-        if (request.headers.has(name)) headers[name] = request.headers.get(name);
-      }
+      const headers = { "anthropic-dangerous-direct-browser-access": "true" };
+      for (const name of PASS) if (request.headers.has(name)) headers[name] = request.headers.get(name);
       const body = request.method === "GET" ? undefined : await request.arrayBuffer();
-      const url = `https://api.anthropic.com${pathname.slice("/anthropic".length)}${search}`;
-      const answer = await fetch(url, { method: request.method, headers, body });
+      const answer = await fetch(`https://api.anthropic.com${pathname.slice(10)}${search}`, { method: request.method, headers, body });
       return new Response(answer.body, {
         status: answer.status,
         headers: { "content-type": answer.headers.get("content-type") ?? "application/json" },
       });
     }
-
     return new Response("Not found", { status: 404 });
   },
 };
-
-const refuse = (message) =>
-  Response.json({ type: "error", error: { type: "authentication_error", message } }, { status: 401 });

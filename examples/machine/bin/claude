@@ -1,0 +1,5 @@
+#!/bin/sh
+agent "Claude Code" @anthropic-ai/claude-code-linux-arm64-musl claude || exit
+export ANTHROPIC_BASE_URL=http://app/anthropic ANTHROPIC_API_KEY=not-needed
+export DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 USE_BUILTIN_RIPGREP=0
+exec /opt/@anthropic-ai/claude-code-linux-arm64-musl/package/claude "$@"

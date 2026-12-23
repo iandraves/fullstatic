@@ -1,0 +1,9 @@
+#!/bin/sh
+# Uses opencode once, the way a visitor will. What is slow the first time has then happened before the snapshot.
+sees() { for _ in $(seq 60); do tmux capture-pane -p -t main | grep -q "$1" && return; sleep 1; done; exit 1; }
+keys() { tmux send-keys -t main "$@"; sleep 1; }
+
+sees commands
+keys -l hello; sees hello; keys C-u
+keys -l /connect; keys Enter; sees Anthropic; keys Escape
+sees "Ask anything"
