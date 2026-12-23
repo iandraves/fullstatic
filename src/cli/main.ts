@@ -4,7 +4,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { parseArgs, styleText } from "node:util";
 import { OUT_OF_MEMORY } from "../core/linux.ts";
 import { FullstaticError } from "../core/types.ts";
-import { table } from "../core/runtime.ts";
+import { table, toJSON } from "../core/runtime.ts";
 import { createApp, importData } from "../node/app.ts";
 import type { Progress } from "./image.ts";
 import { here, loadProject, packageVersion, writeSite, type Project } from "./project.ts";
@@ -158,7 +158,7 @@ async function main() {
       if (!q.trim()) throw new FullstaticError("sql needs a query.", 'fullstatic sql "select * from todos"');
       return withApp(dir, data, async (app) => {
         const rows = app.sql.query(q);
-        if (o.json) console.log(JSON.stringify(rows));
+        if (o.json) console.log(toJSON(rows));
         else { process.stdout.write(table(rows)); say(dim(`${rows.length} row${rows.length === 1 ? "" : "s"}`)); }
       }, false);
     }

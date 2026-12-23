@@ -4,6 +4,17 @@ import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { SqlDriver } from "../core/types.ts";
 
+const MAX = BigInt(Number.MAX_SAFE_INTEGER);
+/** Plain objects with plain numbers, as in the browser. Only an integer that a number cannot hold stays a BigInt. */
+function plain(from: any): any {
+  const row: any = {};
+  for (const name in from) {
+    const v = from[name];
+    row[name] = typeof v === "bigint" && v <= MAX && v >= -MAX ? Number(v) : v;
+  }
+  return row;
+}
+
 export function openNodeSqlite(path: string): SqlDriver {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
@@ -13,10 +24,11 @@ export function openNodeSqlite(path: string): SqlDriver {
   return {
     prepare(text) {
       const st = db.prepare(text);
+      // Without this, an insert that returns a large number is kept, and throws.
+      st.setReadBigInts(true);
       return {
         columns: st.columns().map((c) => c.name ?? ""),
-        // Plain objects, as in the browser: node:sqlite's rows have no prototype.
-        all: (p) => st.all(...p).map((r) => ({ ...(r as any) })),
+        all: (p) => st.all(...p).map(plain),
         finalize() {},
       };
     },

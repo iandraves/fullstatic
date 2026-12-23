@@ -25,7 +25,9 @@ export interface Host {
   restore?: (app: { app: Uint8Array; system: Uint8Array }) => Promise<void>;
 }
 
-const json = (data: unknown, status = 200) => Response.json(data, { status });
+/** For pages, which would round a large integer: they get it as text. */
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data, (_, v) => typeof v === "bigint" ? String(v) : v), { status, headers: { "content-type": "application/json" } });
 
 /** One running app: a server, a database, a volume, and a Linux machine on demand. */
 export class Runtime {
@@ -178,7 +180,7 @@ export class Runtime {
         const q = args.length ? args.join(" ") : await text(c.stdin);
         try {
           const rows = this.sql.query(q);
-          return asJson ? `${JSON.stringify(rows)}\n` : table(rows);
+          return asJson ? `${toJSON(rows)}\n` : table(rows);
         } catch (e) { await write(c.stderr, `${(e as Error).message}\n`); return 1; }
       },
       publish: async (c: any) => {
@@ -331,6 +333,9 @@ export function duration(v: string | number): number {
 async function write(s: WritableStream<any>, text: string) { const w = s.getWriter(); await w.write(text); w.releaseLock(); }
 
 /** Rows as aligned text columns. */
+/** Rows for other programs, with every digit of a large integer. */
+export const toJSON = (rows: Record<string, any>[]): string =>
+  JSON.stringify(rows, (_, v) => typeof v === "bigint" ? (JSON as any).rawJSON(String(v)) : v);
 export function table(rows: Record<string, any>[]): string {
   if (!rows.length) return "";
   const cols = Object.keys(rows[0]!);

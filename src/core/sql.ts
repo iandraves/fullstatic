@@ -41,6 +41,14 @@ const MAX_CACHED = 256;
 const SCHEMA = /^(?:\s|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*(create|alter|drop|vacuum|attach|detach|reindex)\b/i;
 /** Text and comments, where a semicolon means nothing. */
 const QUIET = /'(?:[^']|'')*'|"(?:[^"]|"")*"|`[^`]*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?\*\//g;
+/** Whether something follows the first statement. SQLite would run the first one, and say nothing about the rest. */
+function several(text: string): boolean {
+  if (!text.includes(";")) return false;
+  let bare = text.replace(QUIET, (m) => /^(--|\/\*)/.test(m) ? " " : "x");
+  // The steps of a trigger end with semicolons of their own.
+  if (/^\s*create\s+(temp(orary)?\s+)?trigger\b/i.test(bare)) bare = bare.replace(/^[\s\S]*?;\s*end\b/i, "");
+  return /;[\s;]*[^\s;]/.test(bare);
+}
 
 export function createSql(driver: SqlDriver, onQuery?: (text: string, rows: number, ms: number) => void): Sql {
   const cache = new Map<string, SqlStatement>();
@@ -57,11 +65,14 @@ export function createSql(driver: SqlDriver, onQuery?: (text: string, rows: numb
     let st = cache.get(text);
     if (st) { cache.delete(text); cache.set(text, st); }
     else {
-      if (SCHEMA.test(text)) { forget(); try { driver.exec(text); } catch (e) { throw sqlError(e, text); } return []; }
-      // SQLite would run the first statement and say nothing about the rest.
-      if (/;\s*\S/.test(text.replace(QUIET, "")))
+      if (several(text))
         throw new FullstaticError("A query has one statement.", "Run several with sql.exec(script), or in separate queries.");
+      const schema = SCHEMA.test(text);
+      if (schema) forget();
       try { st = driver.prepare(text); } catch (e) { throw sqlError(e, text); }
+      if (schema) {
+        try { return st.all(params); } catch (e) { throw sqlError(e, text); } finally { st.finalize(); }
+      }
       cache.set(text, st);
       if (cache.size > MAX_CACHED) { const [k, old] = cache.entries().next().value!; cache.delete(k); old.finalize(); }
     }

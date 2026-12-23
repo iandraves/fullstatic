@@ -7,6 +7,7 @@ import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync, spawn } from "node:child_process";
 import { chromium } from "playwright-core";
+import { QUERIES } from "./queries.mjs";
 import { findChromium, slow } from "./chromium.mjs";
 
 const dir = fileURLToPath(new URL("fixtures/kitchen", import.meta.url));
@@ -62,6 +63,18 @@ test("first visit: static files, server, database, cookies", async () => {
     const r = await fetch("/style.css", { headers: { range: "bytes=0-1" } });
     return [r.status, await r.text()];
   }), [206, "h1"]);
+  await ctx.close();
+});
+
+test("queries give what they give on Node", async () => {
+  const ctx = await browser.newContext(), { frame } = await open(ctx);
+  const ask = (query, params) => frame.evaluate(async (body) => (await fetch("/__fullstatic/sql", { method: "POST", body })).json(), JSON.stringify({ query, params }));
+  for (const [text, params, gives] of QUERIES) {
+    // JSON has no large integers: they come as text, and go into the query itself.
+    const [big] = params.filter((p) => typeof p === "bigint"), answer = await (big ? ask(text.replace("?", big), []) : ask(text, params));
+    if (gives instanceof RegExp) assert.match(answer.error, gives, text);
+    else assert.deepEqual(answer.rows, JSON.parse(JSON.stringify(gives, (_, v) => typeof v === "bigint" ? String(v) : v)), text);
+  }
   await ctx.close();
 });
 
@@ -225,6 +238,39 @@ test("the app crashes: it restarts with its data", async () => {
   await frame.evaluate(() => top.postMessage({ fullstatic: "restart" }, location.origin));
   await page.waitForTimeout(5);
   assert.match((await api(frame, "/api/notes")).text, /committed/);
+  await ctx.close();
+});
+
+test("the app is stopped in the middle of an endless query, and starts with its data", async () => {
+  const ctx = await browser.newContext(), { page, frame } = await open(ctx), errors = [];
+  await frame.evaluate(() => fetch("/api/notes", { method: "POST", body: JSON.stringify({ text: "still here" }) }));
+  page.on("console", (m) => /removeVfs|in memory/.test(m.text()) && errors.push(m.text()));
+  await frame.evaluate(() => {
+    fetch("/__fullstatic/sql", { method: "POST", body: JSON.stringify({ query: "with recursive x(i) as (select 1 union all select i + 1 from x) select count(*) from x" }) }).catch(() => {});
+    setTimeout(() => parent.postMessage({ fullstatic: "restart" }, location.origin), 300);
+  });
+  await page.waitForTimeout(400);
+  const notes = () => frame.evaluate(async () => (await fetch("/api/notes")).text());
+  let text = ""; for (let i = 0; i < 40 && !text.includes("still here"); i++) { text = await notes().catch(() => ""); await page.waitForTimeout(250); }
+  assert.match(text, /still here/); assert.deepEqual(errors, []);
+  await page.close();
+
+  // The files stay taken for longer than usual. The app waits, instead of starting without its data.
+  const other = await ctx.newPage(); await other.goto(`${url}_fullstatic/LICENSES.txt`);
+  const held = await other.evaluate(() => new Promise((done) => {
+    const hold = async () => {
+      const files = async (dir, list = []) => { for await (const e of dir.values()) e.kind === "file" ? list.push(e) : await files(e, list); return list; };
+      const all = [];
+      for (const f of await files(await navigator.storage.getDirectory())) for (let i = 0; i < 60; i++) {
+        try { all.push(await f.createSyncAccessHandle()); break; } catch { await new Promise((r) => setTimeout(r, 50)); }
+      }
+      postMessage(all.length); setTimeout(() => { for (const h of all) h.close(); }, 4000);
+    };
+    const w = new Worker(URL.createObjectURL(new Blob([`(${hold})()`]))); w.onmessage = (e) => done(e.data);
+  }));
+  assert.ok(held > 0, "the test holds the files");
+  const again = await open(ctx);
+  assert.match(await again.frame.evaluate(async () => (await fetch("/api/notes")).text()), /still here/);
   await ctx.close();
 });
 

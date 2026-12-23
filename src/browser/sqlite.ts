@@ -1,6 +1,6 @@
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
 import { again, cache } from "./again.ts";
-import type { SqlDriver, SqlStatement } from "../core/types.ts";
+import { FullstaticError, type SqlDriver, type SqlStatement } from "../core/types.ts";
 
 export interface Storage {
   /** `pageKB`: larger pages make large writes much faster, because every page costs the browser about the same. */
@@ -12,13 +12,41 @@ export interface Storage {
   scratch(): SqlDriver;
 }
 
+const pause = () => new Promise((r) => setTimeout(r, 50));
+const busy = (e: any) => /NoModificationAllowed|InvalidState|access handle/i.test(`${e?.name} ${e?.message}`);
+/** Never go on without the visitor's data: an empty app would look as if everything was lost. */
+const WAIT = 30_000;
+const taken = () => new FullstaticError("The app's database is still in use.", "Close the other tabs of this app, and reload the page.");
+
+/**
+ * Waits until a stopped worker has let go of the files. That takes a moment, and about two seconds
+ * in Chrome when it was stopped in the middle of a query.
+ */
+async function released(directory: string): Promise<void> {
+  let at: any;
+  try {
+    at = await navigator.storage.getDirectory();
+    for (const part of [...directory.split("/"), ".opaque"]) if (part) at = await at.getDirectoryHandle(part);
+  } catch { return; } // the first visit, or a browser without this storage
+  for await (const file of at.values()) {
+    for (const start = performance.now();; await pause()) {
+      try { (await file.createSyncAccessHandle()).close(); return; }
+      catch (e) {
+        if (!busy(e)) return;
+        if (performance.now() - start > WAIT) throw taken();
+      }
+    }
+  }
+}
+
 /**
  * SQLite compiled to WebAssembly over OPFS access handles: the fastest durable
  * storage a browser has, and it needs no special response headers.
  */
 export async function openStorage(url: string, directory: string): Promise<Storage> {
-  const first = fetch(url);
+  const first = fetch(url), free = released(directory);
   first.catch(() => {});
+  free.catch(() => {});
   let failed!: (e: unknown) => void;
   const failure = new Promise<never>((_, bad) => { failed = bad; });
   const sqlite3: any = await Promise.race([failure, (sqlite3InitModule as any)({
@@ -37,14 +65,14 @@ export async function openStorage(url: string, directory: string): Promise<Stora
     },
   })]);
   let pool: any;
+  await free;
   for (let i = 0; !pool; i++) {
     try {
       pool = await sqlite3.installOpfsSAHPoolVfs({ name: `fullstatic-${i}`, directory, initialCapacity: 8, verbosity: 0 });
     } catch (e) {
-      // The previous tab's handles take a moment to be released when it closes.
-      const busy = /NoModificationAllowed|InvalidState|access handle/i.test(`${(e as any)?.name} ${(e as any)?.message}`);
-      if (!busy || i >= 40) { console.warn("fullstatic: no persistent storage here, keeping data in memory.", e); break; }
-      await new Promise((r) => setTimeout(r, 50));
+      if (!busy(e)) { console.warn("fullstatic: no persistent storage here, keeping data in memory.", e); break; }
+      if (i >= 40) throw taken();
+      await pause();
     }
   }
   return {

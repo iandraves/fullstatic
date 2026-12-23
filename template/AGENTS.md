@@ -20,6 +20,8 @@ npm run build                                           # finds imports that can
 
 `--json` prints JSON, `--fresh` starts with an empty database and keeps nothing. The exit code is 1 for HTTP errors. Do not start `npm run dev` to check something: it does not end.
 
+Only a browser runs the scripts of your pages. Keep what can go wrong in modules that do not touch `document`, and test those with `npm test`. If you have a browser tool, start `npx fullstatic preview --port 4000` in the background after a build. The app is in an iframe of that page.
+
 ## Layout
 
 | | |
@@ -39,6 +41,7 @@ import { sql, sh, files, linux, terminal, publish, subscribe, every } from "full
 sql`select * from users where id = ${id}`           // an array of rows. SYNCHRONOUS: no await
 sql.one`…`   sql.value`…`                           // the first row, the first value
 sql`… where id in ${[1, 2, 3]}`                     // an array becomes a list
+sql.query(text, [18])                               // a query in a string, with ? parameters. One statement
 sql.tx(() => { … })                                 // a transaction. The function must not be async
 
 await sh`python3 report.py ${name}`.text()          // runs in Linux. Values are quoted. Throws when it fails
@@ -53,7 +56,7 @@ every("5 minutes", fn)                              // while the app is open
 return terminal(request, { command: "htop" })       // a program on a page
 ```
 
-In pages: `listen(url, { note: fn })` from `fullstatic/client`, `terminal(element, url)` from `fullstatic/terminal`.
+In pages: `listen(url, { note: fn })` and `restartServer()`, which also stops an endless query, from `fullstatic/client`; `terminal(element, url)` from `fullstatic/terminal`.
 Accounts, sessions, roles and an audit log: `createAuth` from `fullstatic/auth`.
 
 ## Patterns

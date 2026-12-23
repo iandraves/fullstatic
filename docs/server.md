@@ -38,12 +38,12 @@ const [added] = sql`insert into users (name) values (${name}) returning *`;
 | | |
 | --- | --- |
 | `sql.tx(fn)` | Runs `fn` in a transaction. If it throws, everything in it is undone. It must not be async. Calls can nest. |
-| `sql.query(text, params)` | A query in a string, with `?` parameters. |
+| `sql.query(text, params)` | A query in a string, with `?` parameters. One statement. |
 | `sql.exec(script)` | Several statements, without parameters. |
 | `sql.raw(text)` | Puts text into a query as it is. Never pass user input to it. |
 | `sql.changes` | How many rows the last insert, update or delete changed. |
 
-Dates are stored as ISO text, booleans as 0 and 1, `Uint8Array` as a blob. Store other objects with `JSON.stringify`. A backslash in a query is written twice, as in any template string: `` like ${text} escape '\\' ``. In TypeScript, give the row type: `` sql<User>`select * from users` ``.
+Dates are stored as ISO text, booleans as 0 and 1, `Uint8Array` as a blob. Store other objects with `JSON.stringify`. Integers beyond 2^53 come back as a `BigInt`. Rows are objects, so give two columns with the same name different ones: `select a.id, b.id as b_id`. A backslash in a query is written twice, as in any template string: `` like ${text} escape '\\' ``. In TypeScript, give the row type: `` sql<User>`select * from users` ``.
 
 **Migrations.** Files in `migrations/` run once each, in name order, before the server starts. Each one runs in a transaction. When you publish a new version, every visitor's database is migrated on their next visit, so never edit a file that has shipped. Add another one.
 
@@ -255,7 +255,7 @@ Scripts that import packages are bundled, and `.ts`, `.tsx` and `.jsx` files are
 | `listen(url, { topic: fn })` | Follows events. Returns the function that stops it. |
 | `profileURL(path, name)` | The URL of a page with cookies of its own, so that several signed-in users can be shown side by side in iframes. |
 | `toggleInspector(tab)` | Opens the inspector. |
-| `restartServer()` | Stops the server as a crash would, and starts it again. |
+| `restartServer()` | Stops the server as a crash would, even in an endless query, and starts it again. Requests that were running are answered with a 503. What was committed is kept. |
 | `inBrowser` | False when the app is served by `fullstatic start`. |
 
 ## Tests: `fullstatic/test`

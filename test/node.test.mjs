@@ -2,6 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../dist/test.js";
+import { QUERIES } from "./queries.mjs";
 
 const dir = fileURLToPath(new URL("fixtures/kitchen", import.meta.url));
 let app;
@@ -41,6 +42,14 @@ test("sql helpers", () => {
   assert.deepEqual(sql`select * from t`, [{ n: 1 }]);
   sql.exec("alter table t add column m text default 'x'");
   assert.deepEqual(sql`select * from t`, [{ n: 1, m: "x" }]);
+});
+test("queries: one statement, all parameters, every digit", async () => {
+  for (const [text, params, gives] of QUERIES) {
+    if (gives instanceof RegExp) assert.throws(() => app.sql.query(text, params), gives, text);
+    else assert.deepEqual(app.sql.query(text, params), gives, text);
+  }
+  const { stdout } = await app.sh('sql --json "select 9007199254740993 as big"');
+  assert.equal(stdout, '[{"big":9007199254740993}]\n');
 });
 test("accounts, sessions, permissions, audit", async () => {
   const ann = app.as("ann"), bob = app.as("bob");

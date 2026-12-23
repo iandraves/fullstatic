@@ -1,4 +1,4 @@
-// Builds the website into site/dist/: the page, the docs, the package, and two examples as live demos.
+// Builds the website into site/dist/: the page, the docs, the package, and the examples as live demos.
 // `npm run site` builds it and serves it under a path, as GitHub Pages does.
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { docs, GITHUB, text } from "./docs.mjs";
 
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
-const out = "site/dist", DEMOS = { "build-server": "demo", opencode: "opencode" };
+const out = "site/dist", DEMOS = { "build-server": "demo", opencode: "opencode", "question-a-csv": "csv" };
 const FILES = ["home.css", "site.css", "docs.css", "docs.js", "static.png", "fullstatic.woff2", "icon.svg", "icon.png"];
 mkdirSync(out, { recursive: true });
 

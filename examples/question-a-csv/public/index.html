@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- The page may talk to its own server, which runs in this browser, and to nothing else. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Question a CSV</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Question a CSV</h1>
+    <button id="menu" type="button" aria-expanded="false" aria-controls="rail">Queries and tables</button>
+    <p><span id="invite">Drop a file on this page, or</span> <button id="choose" type="button">Choose a file</button></p>
+    <input id="file" type="file" accept=".csv,.tsv,.tab,.txt,text/csv,text/tab-separated-values" multiple hidden>
+  </header>
+
+  <nav id="rail" aria-label="Queries and tables">
+    <section aria-labelledby="saved-title">
+      <div class="head"><h2 id="saved-title">Saved queries</h2><button id="new" type="button">New query</button></div>
+      <ul id="saved" class="queries"></ul>
+    </section>
+    <section aria-labelledby="tables-title">
+      <div class="head"><h2 id="tables-title">Tables</h2></div>
+      <div id="tables"></div>
+    </section>
+    <section aria-labelledby="recent-title" id="recent-section" hidden>
+      <div class="head"><h2 id="recent-title">Recent</h2></div>
+      <ul id="recent" class="queries recent"></ul>
+    </section>
+    <p id="privacy"></p>
+  </nav>
+
+  <main>
+    <form id="query" autocomplete="off">
+      <div class="title">
+        <input id="name" aria-label="Name of this query" placeholder="Untitled query" maxlength="200">
+        <button id="save">Save</button>
+      </div>
+      <textarea id="sql" aria-label="SQL" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+      <p id="error" role="alert"></p>
+      <div class="actions">
+        <button id="run" type="button" class="primary">Run <kbd id="keys">Ctrl ↵</kbd></button>
+        <button id="stop" type="button" hidden>Stop</button>
+        <span id="status" role="status"></span>
+        <button id="download" type="button" hidden>Download rows</button>
+      </div>
+    </form>
+
+    <section id="empty" hidden>
+      <h2>Drop a CSV file here.</h2>
+      <p>It becomes a table, and you ask it questions in SQL.</p>
+      <p><button id="example" type="button">Start with the example</button></p>
+    </section>
+
+    <section id="answer" aria-label="Answer" tabindex="-1">
+      <figure id="chart" hidden>
+        <figcaption>
+          <span class="sentence">
+            <select id="kind" aria-label="Kind of chart">
+              <option value="bars">Bars</option>
+              <option value="line">Line</option>
+              <option value="points">Points</option>
+              <option value="none">No chart</option>
+            </select>
+            <span class="of">of <select id="y" aria-label="Column that is measured"></select>
+            by <select id="x" aria-label="Column that is compared"></select></span>
+          </span>
+          <output id="readout"></output>
+        </figcaption>
+        <div id="plot"></div>
+        <p id="chart-note"></p>
+      </figure>
+      <table id="rows"></table>
+    </section>
+  </main>
+
+  <div id="message" role="status" hidden><span></span><button type="button" hidden></button></div>
+  <div id="drop" aria-hidden="true"><p>Drop the file to make it a table.</p></div>
+
+  <dialog id="remove" aria-labelledby="remove-title">
+    <form method="dialog">
+      <h2 id="remove-title"></h2>
+      <p></p>
+      <div class="actions"><button value="yes" class="primary">Remove</button><button value="no" autofocus>Keep it</button></div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
