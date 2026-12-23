@@ -159,6 +159,13 @@ class NeverStarted extends FullstaticError {
   }
 }
 
+const stopped = () => new FullstaticError(
+  "Linux stopped while this was running.",
+  "The next command starts it again. Files in /data are kept. If it ran out of memory, raise MEMORY in the Linuxfile."
+);
+/** The exit code of a program that was killed */
+const KILLED = 137;
+
 export type LinuxState = "none" | "off" | "starting" | "running" | "failed";
 
 /** The Linux machine: resumed from its snapshot the first time something needs it. */
@@ -280,10 +287,33 @@ export class Linux {
    */
   async #check(m: Machine) {
     clearTimeout(this.#checking);
-    const starts = m.exec("true", [], { user: "root" }).then(() => true, () => false);
+    const starts = m.exec("true", [], { user: "root" }).then(async (r: any) => r.exitCode === 0 || !await this.#starved(m), () => false);
     const late = new Promise<false>((r) => setTimeout(r, 30_000, false));
     if (!(await Promise.race([starts, late]))) return this.#lost(m);
     if (this.#working) this.#checkLater(m);
+  }
+  /**
+   * Linux kills a program when its memory is full. One that was too large is gone then, and all is well. But after a
+   * fork bomb, for example, it goes on and kills whatever starts next.
+   */
+  async #starved(m: Machine): Promise<boolean> {
+    const look = async () => {
+      const r = await Promise.race([m.exec("cat", ["/proc/vmstat", "/proc/meminfo"], { user: "root" }), new Promise<never>((_, no) => setTimeout(no, 5000))]);
+      if (r.exitCode !== 0) throw r;
+      const n = (name: string) => Number(new RegExp(`^${name}:? +(\\d+)`, "m").exec(r.stdout)?.[1] ?? 0);
+      return { kills: n("oom_kill"), full: n("MemAvailable") < n("MemTotal") / 4 };
+    };
+    try {
+      const { kills } = await look();
+      // Look longer while the memory is full: a slow computer may take a while until the next program dies.
+      for (let i = 0, calm = 0; kills && i < 30 && calm < 4; i++) {
+        await new Promise((r) => setTimeout(r, 100));
+        const now = await look();
+        if (now.kills > kills) return true;
+        calm = now.full ? 0 : calm + 1;
+      }
+      return false;
+    } catch { return true; }
   }
   #checkLater(m: Machine) {
     clearTimeout(this.#checking);
@@ -294,7 +324,7 @@ export class Linux {
   async #during<T>(m: Machine, work: Promise<T>): Promise<T> {
     if (!this.#working++) this.#checkLater(m);
     try { return await work; } catch (e) {
-      if ((e as any)?.name === "AbortError") throw e;
+      if ((e as any)?.name === "AbortError" || e instanceof FullstaticError) throw e;
       if ((e as any)?.code === "ENOBUFS")
         throw new FullstaticError(
           "The command printed more than 64 MB.",
@@ -308,10 +338,7 @@ export class Linux {
       const over = lost || await Promise.race(
         [m.exited.then(() => true, () => true), new Promise<false>((r) => setTimeout(r, 20, false))]
       );
-      throw over ? new FullstaticError(
-        "Linux stopped while this was running.",
-        "The next command starts it again. Files in /data are kept. If it ran out of memory, raise MEMORY in the Linuxfile."
-      ) : e;
+      throw over ? stopped() : e;
     } finally { if (!--this.#working) clearTimeout(this.#checking); }
   }
 
@@ -336,13 +363,13 @@ export class Linux {
 
   async sh(command: string, opts: ShellOptions = {}): Promise<ShellResult> {
     let t = 0;
-    const r = await this.#run((m) => {
+    return this.#run(async (m) => {
       t = performance.now();
-      return m.exec("sh", ["-c", command], this.#opts(opts));
+      const { stdout, stderr, ...r } = await m.exec("sh", ["-c", command], this.#opts(opts)), exitCode = exitCodeOf(r.exitCode, r.signal);
+      this.onCommand(command, exitCode, performance.now() - t);
+      if (exitCode === KILLED && await this.#starved(m)) { this.#lost(m); throw stopped(); }
+      return { stdout, stderr, exitCode };
     });
-    const exitCode = exitCodeOf(r.exitCode, r.signal);
-    this.onCommand(command, exitCode, performance.now() - t);
-    return { stdout: r.stdout, stderr: r.stderr, exitCode };
   }
 
   /** Starts a command. "apart" keeps its errors out of the output. */
@@ -353,20 +380,22 @@ export class Linux {
     kill: () => void
   }> {
     const { input, signal } = opts;
-    let t = 0;
+    let t = 0, machine: Machine, ours = false;
     const p = await this.#run((m) => {
-      t = performance.now();
+      t = performance.now(); machine = m;
       return m.spawn("sh", ["-c", apart ? command : `exec 2>&1\n${command}`], { ...this.#opts({ ...opts, input: undefined, signal: undefined }), pty: false });
     });
     const errors = tail(p.stderr);
     const w = p.stdin.getWriter();
     if (input !== undefined) w.write(typeof input === "string" ? new TextEncoder().encode(input) : input).catch(() => {});
     w.close().catch(() => {});
-    const kill = () => { try { p.kill("KILL"); } catch { /* it has ended */ } };
+    const kill = () => { ours = true; try { p.kill("KILL"); } catch { /* it has ended */ } };
     if (signal?.aborted) kill(); else signal?.addEventListener("abort", kill, { once: true });
-    const ended = p.ended.then((e: any) => {
+    const ended = p.ended.then(async (e: any) => {
+      if (e.type === "lost") { this.#lost(machine); throw stopped(); }
       const code = exitCodeOf(e.code, e.signal);
       this.onCommand(command, code, performance.now() - t);
+      if (code === KILLED && !ours && await this.#starved(machine)) { this.#lost(machine); throw stopped(); }
       return code;
     });
     ended.catch(() => {});
@@ -380,11 +409,15 @@ export class Linux {
     env?: Record<string, string>
   } = {}): Promise<any> {
     const env = { TERM: "xterm-256color", COLORTERM: "truecolor", PS1: "\\[\\e[1m\\]linux\\[\\e[0m\\]:\\w# ", ...opts.env };
-    return this.#run((m) => m.spawn(
-      "sh",
-      opts.command ? ["-lc", opts.command] : ["-l"],
-      { ...this.#opts({ cwd: opts.cwd, env }), signal: undefined, cols, rows }
-    ));
+    return this.#run(async (m) => {
+      const p = await m.spawn(
+        "sh",
+        opts.command ? ["-lc", opts.command] : ["-l"],
+        { ...this.#opts({ cwd: opts.cwd, env }), signal: undefined, cols, rows }
+      );
+      p.ended.then((e: any) => { if (e.type === "lost") this.#lost(m); }, () => {});
+      return p;
+    });
   }
 
   async fetch(request: Request | string, port?: number): Promise<Response> {

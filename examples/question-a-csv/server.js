@@ -206,6 +206,15 @@ function saveQuery({ id, name, sql: text, chart }) {
   return Response.json(asQuery(query), { status: other ? 200 : 201 });
 }
 
+// Tables from before columns had a picture get theirs now.
+for (const t of sql`select name, columns from app_tables`) {
+  const columns = JSON.parse(t.columns);
+  if (columns.every((c) => "shape" in c)) continue;
+  const rows = sql.query(`select * from ${quoted(t.name)} limit 100000`);
+  for (const c of columns) c.shape = shape(c.type, rows.map((r) => r[c.name]));
+  sql`update app_tables set columns = ${JSON.stringify(columns)} where name = ${t.name}`;
+}
+
 // The first visit starts with the example. Once it is removed, it stays away.
 if (!sql.value`select count(*) from app_tables` && !sql.value`select count(*) from app_queries` && !files.exists(".started")) {
   addExample();

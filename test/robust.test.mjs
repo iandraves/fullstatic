@@ -60,7 +60,17 @@ test("Linux comes back after a crash and after poweroff, with its files", async 
   }
 });
 test("a program that takes all the memory does not take the machine", async () => {
-  await sh("timeout 5 tail /dev/zero"); assert.equal(await out("echo alive"), "alive");
+  await sh("touch /tmp/same");
+  assert.equal((await sh("timeout 5 tail /dev/zero")).exitCode, 137); assert.equal(await out("ls /tmp/same"), "/tmp/same");
+});
+test("a machine that kills whatever starts is replaced, and the next command does not pay for it", { timeout: 60_000 * slow }, async () => {
+  // Ends as soon as Linux has killed a program for its memory. The shell does all of this by itself, for nothing else may start.
+  const killed = `while :; do while read k n; do [ "$k" = oom_kill ] && [ "$n" -gt 0 ] && kill -9 $$; done < /proc/vmstat; done`;
+  const bomb = `printf 'sh /tmp/f & sh /tmp/f & wait' > /tmp/f; sh /tmp/f > /dev/null 2>&1 & ${killed}`;
+  for (const run of [() => sh(bomb), async () => { for await (const _ of app.runtime.sh(["sh -c ", ""], [bomb]).lines()); }]) {
+    await assert.rejects(run(), /Linux stopped while this was running/);
+    for (let i = 0; i < 5; i++) assert.equal(await out("echo alive; ls /tmp/same 2>/dev/null"), "alive");
+  }
 });
 test("a fork bomb costs one machine, not the app", { timeout: 60_000 * slow }, async () => {
   app.files.write("kept.txt", "bomb");
