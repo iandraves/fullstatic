@@ -108,7 +108,10 @@ async function main() {
   try {
     // A TypeError means that the file did not arrive.
     reg = await again(() => sw.register(`${host}fullstatic-sw.js`, { scope: host, updateViaCache: "none" }), (e) => e.name !== "TypeError");
-  } catch (e: any) { return e.name === "TypeError" ? fail("The app did not start.", e.message) : refused(e); }
+  } catch (e: any) {
+    if (e.name !== "TypeError") return refused(e);
+    return fail("The app's service worker did not load.", `Reload the page. If that does not help, restart the browser.\n\n${e.message.replace(/^.*\): /s, "")}`);
+  }
   if (!reg) return refused();
 
   // Run the app in one tab. The lock is released when that tab goes away, however it goes.

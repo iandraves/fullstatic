@@ -88,7 +88,7 @@ for (const file of ["page.js", "fullstatic-sw.js", "worker.js", "sqlite3.wasm.gz
 
 test("a file that stays away gets a message, in the page and for a page around it", { timeout: 60_000 * slow }, async () => {
   root = join(tmp, "v1");
-  for (const [file, message] of [["page.js", /Some files of this site are missing/], ["fullstatic-sw.js", /did not start/], ["worker.js", /worker\.js did not load/]]) {
+  for (const [file, message] of [["page.js", /Some files of this site are missing/], ["fullstatic-sw.js", /service worker did not load\. Reload the page/], ["worker.js", /worker\.js did not load/]]) {
     seen = {}; trouble = { [file]: "gone" };
     const ctx = await browser.newContext(), page = await ctx.newPage();
     await page.goto("http://localhost:4730/repo/_fullstatic/public/style.css");

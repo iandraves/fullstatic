@@ -1,6 +1,6 @@
 {
   "name": "fullstatic",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Ship the full stack. Host none of it. Your server, a SQL database and a real Linux run in the visitor's browser tab. You publish a folder of files.",
   "keywords": [
     "linux",

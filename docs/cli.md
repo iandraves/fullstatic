@@ -37,7 +37,7 @@ fullstatic fetch /api/me --as maya --json
 An app stays on the version in its `package.json`. To move it to a newer one, install the package of a [release](https://github.com/iandraves/fullstatic/releases):
 
 ```sh
-npm install https://github.com/iandraves/fullstatic/releases/download/v0.1.1/fullstatic-0.1.1.tgz
+npm install https://github.com/iandraves/fullstatic/releases/download/v<version>/fullstatic-<version>.tgz
 ```
 
 `npx` keeps the program that it has once downloaded, so `init` may start new apps with an older version. `npm cache npx rm` lets it forget.
