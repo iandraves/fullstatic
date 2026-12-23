@@ -21,4 +21,4 @@ jobs:
         run: npm run typecheck && npm run gateway -- --check
       - if: matrix.suite != 'node'
         run: npx playwright-core install --with-deps chromium-headless-shell
-      - run: npm run test:${{ matrix.suite }} -- --test-concurrency=1
+      - run: npm run test:${{ matrix.suite }}
