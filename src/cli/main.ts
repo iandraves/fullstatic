@@ -250,10 +250,20 @@ async function dev(dir: string, port: number, host: string, strict: boolean) {
   });
 }
 
-/** Where a new app gets fullstatic from. */
-const release = `https://github.com/iandraves/fullstatic/releases/download/v${packageVersion}/fullstatic-${packageVersion}.tgz`;
+const releases = "https://github.com/iandraves/fullstatic/releases";
+/** The version that a new app starts with. npx keeps the first copy it ever got from an address, so this one may be old. */
+async function newest(): Promise<string> {
+  const parts = (v: string) => v.split(".").map(Number);
+  try {
+    const r = await fetch(`${releases}/latest`, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(2000) });
+    const found = r.headers.get("location")?.match(/\/v(\d+\.\d+\.\d+)$/)?.[1];
+    if (!found) return packageVersion;
+    const [a, b] = [parts(found), parts(packageVersion)], i = a.findIndex((n, i) => n !== b[i]);
+    return i >= 0 && a[i]! > b[i]! ? found : packageVersion;
+  } catch { return packageVersion; }
+}
 
-function init(target: string) {
+async function init(target: string) {
   const dir = resolve(target);
   const from = join(here, "../template");
   const name = basename(dir).toLowerCase().replace(/[^a-z0-9-]+/g, "-") || "app";
@@ -266,6 +276,7 @@ function init(target: string) {
       `${relative(process.cwd(), dir) || "This directory"} already has ${clash.join(", ")}.`,
       "Choose another directory: fullstatic init my-app"
     );
+  const version = await newest(), release = `${releases}/download/v${version}/fullstatic-${version}.tgz`;
   for (const f of files) {
     const to = join(dir, f.replace(/(^|\/)_/, "$1.").replace(/\.tmpl$/, ""));
     mkdirSync(dirname(to), { recursive: true });
