@@ -25,7 +25,7 @@ If you have no Chrome or Chromium, run `npx playwright-core install chromium-hea
 ## Pull requests
 
 - Add a test for a bug you fix. It should fail without the fix.
-- Tests that need a browser go in `test/browser.test.mjs` or `test/robust.test.mjs`, everything else in `test/node.test.mjs`.
+- Tests that need a browser go in `test/browser.test.mjs`, everything else in `test/node.test.mjs` or, for crashes and floods, `test/robust.test.mjs`.
 - When the API changes, update `docs/`, `template/AGENTS.md` and `llms.txt` with it.
 - For a larger change, open an issue first, so that nobody works for nothing.
 

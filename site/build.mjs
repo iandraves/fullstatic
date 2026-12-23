@@ -8,7 +8,7 @@ import { docs, GITHUB, text } from "./docs.mjs";
 
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 const out = "site/dist", DEMOS = { machine: "demo", opencode: "opencode", countersign: "countersign" };
-const FILES = ["home.css", "site.css", "docs.css", "docs.js", "static.png", "fullstatic.woff2", "icon.svg"];
+const FILES = ["home.css", "site.css", "docs.css", "docs.js", "static.png", "fullstatic.woff2", "icon.svg", "icon.png"];
 mkdirSync(out, { recursive: true });
 
 // "page" as an argument leaves out what takes long, for work on the page itself.

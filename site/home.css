@@ -94,7 +94,7 @@
 .live .took { margin-left: auto; padding: 0 6px; color: var(--quiet); font-size: 13px; white-space: nowrap; }
 .live .row button { flex: none; min-height: 34px; padding: 0 12px; border: 1px solid var(--line); font-size: 13px; }
 .live .row :is(button:hover, [aria-pressed=true]) { background: #fff; border-color: #fff; color: #0a0a0b; }
-.live :is(.database .took, .took:empty) { display: none; }
+.live .took:empty { display: none; }
 .live.database .took { position: absolute; right: 12px; bottom: 10px; padding: 2px 8px; background: #121214; }
 .live.database .row { align-items: start; }
 .live textarea { flex: 1; margin: 0; padding: 0 0 0 6px; border: 0; background: none; color: #f1f1f4; font: 13px/1.6 var(--mono); resize: none; }

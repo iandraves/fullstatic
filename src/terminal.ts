@@ -98,7 +98,7 @@ export function terminal(
     } else void resize(term.cols - 1).then(() => resize()); // full-screen programs draw again when their size changes
     for (let at = 0; !closed;) {
       const r = await fetch(ask(url, { id, from: at })).catch(() => undefined);
-      if (r?.status === 404) { sessionStorage.removeItem(key); if (back && !at) return start(); break; }
+      if (r?.status === 204) { sessionStorage.removeItem(key); if (back && !at) return start(); break; }
       if (!r?.ok || !r.body) { await wait(300); continue; }
       at = Number(r.headers.get("x-terminal-from") ?? at);
       const reader = r.body.getReader();

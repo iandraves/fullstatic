@@ -236,6 +236,7 @@ export function writeSite(p: Project, out: string, opts: { dev?: boolean } = {})
     ? `<link rel="icon" href="_fullstatic/public${manifest.icon.startsWith("/") ? "" : "/"}${escapeHtml(manifest.icon)}">`
     : '<link rel="icon" href="data:,">';
   const fill = (f: string) => readFileSync(join(src, f), "utf8")
+    .replace(/^#inspect.*\n/gm, page.inspector ? "$&" : "")
     .replaceAll(
       "%NAME%",
       () => escapeHtml(manifest.name)

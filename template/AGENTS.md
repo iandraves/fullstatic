@@ -42,7 +42,7 @@ sql`… where id in ${[1, 2, 3]}`                     // an array becomes a list
 sql.tx(() => { … })                                 // a transaction. The function must not be async
 
 await sh`python3 report.py ${name}`.text()          // runs in Linux. Values are quoted. Throws when it fails
-await sh`magick - webp:-`.input(bytes).bytes()      // also .json(), .nothrow(), .cwd(dir), .env({ A: "b" })
+await sh`magick - webp:-`.input(bytes).bytes()      // text, a Uint8Array or an ArrayBuffer goes in. Also .json(), .nothrow(), .cwd(dir), .env({ A: "b" })
 for await (const line of sh`make`.lines()) {}       // while it runs
 new Response(sh`magick - webp:-`.input(bytes).stream())
 

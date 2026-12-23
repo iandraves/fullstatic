@@ -82,6 +82,7 @@ test("linux: errors, quoting, stdin, and calls back into the app", async () => {
   assert.equal(await sh`cat`.input("piped").text(), "piped");
   const bytes = Uint8Array.from({ length: 300_000 }, (_, i) => i * 7);
   assert.deepEqual(await sh`cat`.input(bytes).bytes(), bytes);
+  assert.deepEqual(await sh`cat`.input(bytes.buffer).bytes(), bytes);
   assert.deepEqual(new Uint8Array(await new Response(sh`cat; echo noise >&2`.input(bytes).stream()).arrayBuffer()), bytes);
   await assert.rejects(new Response(sh`echo half; exit 4`.stream()).text(), /exit code 4/);
   await assert.rejects(sh`tail /dev/zero`, (e) => e.result.exitCode === 137 && /ran out of memory/.test(e.message));

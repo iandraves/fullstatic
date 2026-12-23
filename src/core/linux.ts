@@ -59,7 +59,10 @@ export class ShellCommand implements PromiseLike<ShellResult> {
   cwd(dir: string) { this.#opts.cwd = dir; return this; }
   env(vars: Record<string, string>) { this.#opts.env = { ...this.#opts.env, ...vars }; return this; }
   /** Text or bytes for the command's standard input. */
-  input(data: string | Uint8Array) { this.#opts.input = data; return this; }
+  input(data: string | Uint8Array | ArrayBuffer) {
+    this.#opts.input = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
+    return this;
+  }
   signal(signal: AbortSignal) { this.#opts.signal = signal; return this; }
   /** Resolve on a non-zero exit code instead of throwing. */
   nothrow() { this.#throws = false; return this; }

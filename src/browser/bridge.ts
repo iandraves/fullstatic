@@ -56,13 +56,12 @@ const click = HTMLAnchorElement.prototype.click;
 const ours = (a: HTMLAnchorElement | null) => !!a?.hasAttribute("download") && a.origin === location.origin && a.protocol === location.protocol;
 async function save(a: HTMLAnchorElement) {
   const { href, download } = a, r = await fetch(href);
-  if (!r.ok) throw new Error(`The download of ${href} failed with status ${r.status}.`);
-  const [, plain, coded] = /filename="?([^";]+)|filename\*=UTF-8''([^;]+)/i.exec(r.headers.get("content-disposition") ?? "") ?? [];
-  const to = document.createElement("a");
-  to.href = URL.createObjectURL(await r.blob());
-  to.download = (coded ? decodeURIComponent(coded) : plain) || download || new URL(href).pathname.split("/").pop() || "download";
+  if (!r.ok) throw new Error(`Download failed: ${r.status} ${href}`);
+  const says = r.headers.get("content-disposition") ?? "", name = /filename\*=UTF-8''([^;]+)/i.exec(says);
+  const to = document.createElement("a"), url = to.href = URL.createObjectURL(await r.blob());
+  to.download = name ? decodeURIComponent(name[1]!) : /filename="?([^";]+)/i.exec(says)?.[1] || download || href.replace(/[?#].*/, "").split("/").pop()!;
   click.call(to);
-  setTimeout(() => URL.revokeObjectURL(to.href), 60_000);
+  setTimeout(() => URL.revokeObjectURL(url), 6e4);
 }
 addEventListener("click", (e) => {
   const a = (e.target as Element | null)?.closest?.("a[download]") as HTMLAnchorElement | null;

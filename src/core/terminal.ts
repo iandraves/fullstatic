@@ -41,7 +41,7 @@ export class Terminals {
       return Response.json({ id: key });
     }
     const s = this.#all.get(id);
-    if (!s) return Response.json({ error: "This terminal has ended." }, { status: 404 });
+    if (!s) return new Response(null, { status: 204 }); // It has ended. That is no error, and browsers would log a 404 as one.
     if (request.method === "GET") return this.#view(id, s, Number(q.get("from")) || 0);
     if (request.method === "DELETE") { this.#end(id, s); return Response.json({}); }
     if (q.has("cols")) s.pty.resize(num("cols", 80), num("rows", 24));

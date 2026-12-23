@@ -88,7 +88,7 @@ return new Response(sh`tar c -C /data .`.stream());              // sent while i
 
 `.lines()` and `.stream()` wait for the reader: a command that prints faster than you read is held back, and it is stopped when you leave the loop or the visitor goes away. Otherwise, a command may print up to 64 MB.
 
-A command that fails throws a `ShellError`, with the output in `error.result`. Add `.nothrow()` to get the result instead. The other options chain in the same way: `.cwd("/srv")`, `.env({ KEY: "value" })`, `.input(textOrBytes)`, `.signal(abortSignal)`.
+A command that fails throws a `ShellError`, with the output in `error.result`. Add `.nothrow()` to get the result instead. The other options chain in the same way: `.cwd("/srv")`, `.env({ KEY: "value" })`, `.input(textOrBytes)` (also an `ArrayBuffer`, as from `request.arrayBuffer()`), `.signal(abortSignal)`.
 
 The machine resumes shortly after the page has loaded, or at the first command if that comes sooner. On weak devices and slow connections it waits for the first command. `linux.start()` does it now, `linux.stop()` frees its memory (about 200 MB), `linux.state` tells how far it is, and `linux.fetch("/path", { port: 8000 })` sends a request to a server that listens inside Linux.
 

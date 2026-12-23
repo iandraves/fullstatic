@@ -106,7 +106,9 @@ export function docs() {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>fullstatic docs</title>
-<link rel="icon" href="icon.svg">
+<meta name="description" content="The documentation of fullstatic, for people and for coding agents.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="docs.css">
 </head>

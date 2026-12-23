@@ -25,7 +25,8 @@ for (const f of ["sqlite3.wasm.gz", "worker.js"]) fetch("_fullstatic/" + f + "?v
   #status button { font: inherit; font-weight: 500; color: #0e0e0f; background: #f4f4f5; border: 0; padding: 12px 20px; cursor: pointer; }
   #inspect { position: fixed; right: 16px; bottom: 16px; z-index: 3; width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: #161617; color: #f1f1f2; cursor: pointer; }
   #inspect[hidden] { display: none; } #inspect:hover { background: #333336; }
-  #inspect:focus-visible, #status button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  #inspect:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  #status button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 </style>
 </head>
 <body>

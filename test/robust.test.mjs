@@ -97,7 +97,7 @@ test("terminal: type, resize, lose the connection, come back, exit", async () =>
   assert.equal((await send(`id=${id}&cols=100&rows=30`)).status, 200);
   await send(`id=${id}`, "\x04"); const r = await app.fetch(at(`id=${id}&from=0`)); assert.match(await r.text(), /got one/);
   assert.equal((await app.fetch(at(`id=${id}`), { method: "DELETE" })).status, 200);
-  assert.equal((await app.fetch(at(`id=${id}`))).status, 404);
+  assert.equal((await app.fetch(at(`id=${id}`))).status, 204);
 });
 test("files from both sides are there after a restart, large ones too", async () => {
   const data = mkdtempSync(join(tmpdir(), "fullstatic-"));
