@@ -1,4 +1,5 @@
 .hero { padding: 24px var(--side) 0; display: grid; gap: 30px; }
+.hero h1 { text-wrap: wrap; }
 .hero h1 span { display: block; }
 .hero h1 i { font-style: normal; white-space: nowrap; }
 .words { display: grid; position: relative; z-index: 1; pointer-events: none; }
@@ -66,7 +67,7 @@
 .names > [data-state=starting]::after { content: ""; position: absolute; left: 0; bottom: 0; width: calc(var(--part, 0) * 100%); height: 2px; background: #fff; }
 .names > [aria-expanded=true], .names > button:active { background: #fff; border-color: #fff; color: #0a0a0b; }
 .names > [aria-expanded=true] :is(span, small), .names > button:active :is(span, small) { color: #4a4a50; }
-/* A running layer: the screen that lies on its slab. Its color is not quite solid, or Chromium leaves out parts of the canvas behind it. */
+/* A running layer: the screen that lies on its slab. */
 .live {
   position: absolute;
   left: 0;
@@ -78,14 +79,15 @@
   flex-direction: column;
   border: 0;
   transform-origin: 0 0;
-  background: #0d0d0ffe;
+  background: #0d0d0f;
   opacity: 0;
   visibility: hidden;
   transition: opacity .18s, visibility 0s .18s;
 }
-.live.on { opacity: 1; visibility: visible; transition: opacity .25s; }
-.live.server { background: #17171afe; }
-.live.database { background: #121214fe; }
+/* Chromium leaves out parts of the picture behind a layer that is completely opaque, also parts beside it. */
+.live.on { opacity: .999; visibility: visible; transition: opacity .25s; }
+.live.server { background: #17171a; }
+.live.database { background: #121214; }
 .live > iframe { flex: 1; width: 100%; border: 0; }
 .live pre { padding: 14px 20px 20px; font-size: 13px; line-height: 1.6; color: #f1f1f4; }
 .live .out { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--line); }
@@ -299,7 +301,8 @@
   .versus tbody th { grid-column: 1 / -1; font-size: 13.5px; margin-bottom: 3px; }
   .signal b { font-size: 20px; font-variation-settings: "LINE" 100; }
   .signal li { white-space: normal; width: 31%; font-size: 12.5px; line-height: 1.4; }
-  .prompt pre { padding: 56px 18px 22px; font-size: 14px; }
+  .code:has(> .copy) pre { padding-top: 56px; }
+  .prompt pre { padding: 0 18px 22px; font-size: 14px; overflow-wrap: anywhere; }
   .end a:last-child { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
