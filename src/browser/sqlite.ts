@@ -1,4 +1,5 @@
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
+import { again, cache } from "./again.ts";
 import type { SqlDriver, SqlStatement } from "../core/types.ts";
 
 export interface Storage {
@@ -15,22 +16,23 @@ export interface Storage {
  * SQLite compiled to WebAssembly over OPFS access handles: the fastest durable
  * storage a browser has, and it needs no special response headers.
  */
-export async function openStorage(wasm: Promise<Response>, directory: string): Promise<Storage> {
+export async function openStorage(url: string, directory: string): Promise<Storage> {
+  const first = fetch(url);
+  first.catch(() => {});
   let failed!: (e: unknown) => void;
   const failure = new Promise<never>((_, bad) => { failed = bad; });
   const sqlite3: any = await Promise.race([failure, (sqlite3InitModule as any)({
     print() {}, printErr() {},
     // Compiles while it downloads and unpacks.
     instantiateWasm(imports: any, done: (i: WebAssembly.Instance, m: WebAssembly.Module) => void) {
-      void wasm.then(
-        (r) => WebAssembly.instantiateStreaming(
-          new Response(
-            r.body!.pipeThrough(new DecompressionStream("gzip")) as any,
-            { headers: { "content-type": "application/wasm" } }
-          ),
+      void again(async (n) => {
+        const r = await (n ? fetch(url, { cache: cache(n) }) : first);
+        if (!r.ok) throw new Error(`sqlite3.wasm.gz: HTTP ${r.status}`);
+        return WebAssembly.instantiateStreaming(
+          new Response(r.body!.pipeThrough(new DecompressionStream("gzip")) as any, { headers: { "content-type": "application/wasm" } }),
           imports
-        )
-      ).then((r) => done(r.instance, r.module), failed);
+        );
+      }).then((r) => done(r.instance, r.module), failed);
       return {};
     },
   })]);

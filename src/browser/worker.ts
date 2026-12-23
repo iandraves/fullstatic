@@ -4,6 +4,7 @@ import { CookieJar } from "../core/cookies.ts";
 import { Runtime } from "../core/runtime.ts";
 import type { MachineLoader } from "../core/linux.ts";
 import { FullstaticError, PART, type Manifest } from "../core/types.ts";
+import { again, cache } from "./again.ts";
 import { AHEAD, type FromServer, type ToServer, type WireRequest } from "./protocol.ts";
 import { createSites } from "./sites.ts";
 import { openStorage, type Storage } from "./sqlite.ts";
@@ -61,12 +62,16 @@ async function start({ base: b, manifest, devtools, lazy }: Start) {
   // Deployed versions have an address of their own, so that the modules they import do too.
   const server = manifest.server ? assets + manifest.server : `${assets}server.js${v}`;
   if (manifest.hasServer) fetch(server).catch(() => {}); // warm the cache while SQLite starts
-  storage = await openStorage(fetch(`${assets}sqlite3.wasm.gz${v}`), `/fullstatic${base}${manifest.name}`);
+  storage = await openStorage(`${assets}sqlite3.wasm.gz${v}`, `/fullstatic${base}${manifest.name}`);
   runtime = new Runtime({
     manifest, devtools, persistent: storage.persistent,
     app: storage.open("app.db", 16), system: storage.open("system.db", 64),
     loadMachine: manifest.linux ? loadMachine(assets, manifest) : null,
-    importServer: manifest.hasServer ? () => import(/* @vite-ignore */ server) : null,
+    // Browsers may remember that a module did not load, so ask for it at another address.
+    importServer: manifest.hasServer ? () => again(
+      (n) => import(/* @vite-ignore */ n ? `${server}${server.includes("?") ? "&" : "?"}again=${n}` : server),
+      (e) => !(e instanceof TypeError && /import/i.test(e.message))
+    ) : null,
     sites: manifest.host ? undefined : createSites({ base, manifest, scratch: storage.scratch, check, changed: () => {
       for (const p of ports) p.postMessage({ t: "sites" } satisfies FromServer);
     } }),
@@ -96,28 +101,22 @@ function loadMachine(assets: string, manifest: Manifest): MachineLoader {
   async function resume({ mounts, commands, received }: Parameters<MachineLoader>[0]): ReturnType<MachineLoader> {
     const image = manifest.linux!, { kernel, disk, parts } = image.files!;
     /** Download a file, and do something with it as it arrives. When that fails, for example because the connection breaks, start over. */
-    const get = async <T>(name: string, use: (r: Response) => Promise<T>): Promise<T> => {
-      for (let wait = 300; ; wait *= 4) {
-        let got = 0, silence: ReturnType<typeof setTimeout>;
-        const stop = new AbortController(), alive = () => { clearTimeout(silence); silence = setTimeout(() => stop.abort(new Error(`${name}: the connection is silent`)), 30_000); };
-        alive();
-        try {
-          const r = await fetch(assets + name, { cache: wait > 300 ? "reload" : "default", signal: stop.signal });
-          if (r.status === 404) throw new FullstaticError("A part of this app's Linux is not on the server.", "If a new version was just published, reload the page.");
-          if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
-          return await use(new Response(r.body!.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(c, out) {
-            alive();
-            received(c.length);
-            got += c.length;
-            out.enqueue(c);
-          } }))));
-        } catch (e) {
-          if (wait > 5000 || e instanceof RangeError || !navigator.onLine) throw e;
-          received(-got);
-          await new Promise((r) => setTimeout(r, wait));
-        } finally { clearTimeout(silence!); }
-      }
-    };
+    const get = <T>(name: string, use: (r: Response) => Promise<T>): Promise<T> => again(async (n) => {
+      let got = 0, silence: ReturnType<typeof setTimeout>;
+      const stop = new AbortController(), alive = () => { clearTimeout(silence); silence = setTimeout(() => stop.abort(new Error(`${name}: the connection is silent`)), 30_000); };
+      alive();
+      try {
+        const r = await fetch(assets + name, { cache: cache(n), signal: stop.signal });
+        if (r.status === 404) throw new FullstaticError("A part of this app's Linux is not on the server.", "If a new version was just published, reload the page.");
+        if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+        return await use(new Response(r.body!.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(c, out) {
+          alive();
+          received(c.length);
+          got += c.length;
+          out.enqueue(c);
+        } }))));
+      } catch (e) { received(-got); throw e; } finally { clearTimeout(silence!); }
+    }, (e) => e instanceof RangeError);
     const base = (r: Response) => r.arrayBuffer().then(async (b) => {
       const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join("");
       if (sha !== image.baseSha256) throw new Error(`${disk} is damaged`);
@@ -133,7 +132,7 @@ function loadMachine(assets: string, manifest: Manifest): MachineLoader {
       return all;
     };
     const [{ createKernel, decodeSnapshot, checkSupport }, module, snapshot, diskUrl] = await Promise.all([
-      import("unkernel/web"),
+      again(() => import("unkernel/web")),
       get(kernel, (r) => WebAssembly.compileStreaming(new Response(gunzip(r) as any, { headers: { "content-type": "application/wasm" } }))),
       saved(),
       get(disk, base),

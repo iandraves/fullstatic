@@ -1,3 +1,4 @@
+import { again } from "./again.ts";
 import { FRAME_PARAM, siteIndex, sitesCache } from "./protocol.ts";
 import type { Manifest } from "../core/types.ts";
 
@@ -105,8 +106,9 @@ async function main() {
   document.addEventListener("visibilitychange", renew);
 
   try {
-    reg = await sw.register(`${host}fullstatic-sw.js`, { scope: host, updateViaCache: "none" });
-  } catch (e) { return refused(e as Error); }
+    // A TypeError means that the file did not arrive.
+    reg = await again(() => sw.register(`${host}fullstatic-sw.js`, { scope: host, updateViaCache: "none" }), (e) => e.name !== "TypeError");
+  } catch (e: any) { return e.name === "TypeError" ? fail("The app did not start.", e.message) : refused(e); }
   if (!reg) return refused();
 
   // Run the app in one tab. The lock is released when that tab goes away, however it goes.
@@ -155,12 +157,21 @@ async function change(from: ServiceWorker, to: ServiceWorker) {
   setTimeout(reload, 400);
 }
 
-function start(reg: ServiceWorkerRegistration): Promise<void> {
+function start(reg: ServiceWorkerRegistration, tries = 0): Promise<void> {
   return new Promise((resolve, reject) => {
     if (leaving) return;
     serverId = crypto.randomUUID();
-    worker = new Worker(`${base}_fullstatic/worker.js?v=${build}`, { type: "module", name: "app" });
-    worker.onerror = (e) => { fail("The app did not start.", e.message); reject(new Error(e.message)); };
+    const mine = worker = new Worker(`${base}_fullstatic/worker.js?v=${build}${tries ? `&again=${tries}` : ""}`, { type: "module", name: "app" });
+    worker.onerror = (e) => {
+      // Without a message, it did not load.
+      if (!e.message && tries < 3) {
+        mine.terminate();
+        setTimeout(() => { if (worker === mine) start(reg, tries + 1).then(resolve, reject); }, 300 * 4 ** tries);
+        return;
+      }
+      const message = e.message || "worker.js did not load. If a new version was just published, reload the page.";
+      fail("The app did not start.", message); reject(new Error(message));
+    };
     worker.onmessage = async ({ data: m }) => {
       if (m.t === "ready") {
         Object.assign(globalThis, { __fullstaticReady: performance.now() });

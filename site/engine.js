@@ -72,9 +72,13 @@ export async function deploy(report, place, heard) {
   shell?.remove();
   shell = Object.assign(document.createElement("iframe"), { src: APP.href, title: "The app, running in this tab", className: "live app" });
   shell.inert = true;
+  // Without the app's page, nobody would ever say "ready". GitHub Pages may miss it while a new version goes out.
+  const missing = new Promise((_, reject) => {
+    shell.onload = () => shell.contentDocument?.querySelector("#fullstatic") || reject(new Error("The app is not here right now. If a new version was just published, try again in a minute."));
+  });
   place.append(shell);
   try {
-    await ready;
+    await Promise.race([ready, missing]);
     await answered();
   } catch (e) {
     shell.remove();

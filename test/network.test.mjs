@@ -28,7 +28,9 @@ before(async () => {
     try { body = readFileSync(join(root, path)); } catch { return res.writeHead(404).end(); }
     const n = seen[name] = (seen[name] ?? 0) + 1, wrong = Object.entries(trouble).find(([start]) => name.startsWith(start))?.[1];
     const head = { "content-type": types[name.split(".").pop()] ?? "application/octet-stream", "cache-control": "max-age=600", "content-length": body.length };
-    const now = n === 1 ? wrong : undefined;
+    // "missing" lasts for three requests: the page asks for some files ahead of time.
+    const now = n === 1 || (n < 4 && wrong === "missing") ? wrong : undefined;
+    if (now === "missing" || wrong === "gone") return res.writeHead(404).end();
     if (now === "error") return res.writeHead(500, { "cache-control": "max-age=600" }).end("no");
     if (now === "cut") { res.writeHead(200, head).write(body.subarray(0, body.length / 2)); return setTimeout(() => res.destroy(), 50); }
     if (now === "damaged") { body = Buffer.from(body); body.fill(0, 1000, 3000); }
@@ -72,6 +74,32 @@ test("downloads that break, are damaged or come from an older version are repeat
   const again = await visit(ctx);
   assert.match(await uname(again.frame), /Linux/);
   await ctx.close();
+});
+
+for (const file of ["page.js", "fullstatic-sw.js", "worker.js", "sqlite3.wasm.gz", "server.js"]) {
+  test(`the app starts although ${file} is missing at first`, { timeout: 40_000 * slow }, async () => {
+    root = join(tmp, "v1"); seen = {}; trouble = { [file]: "missing" };
+    const ctx = await browser.newContext(), { frame } = await visit(ctx);
+    assert.match(await frame.evaluate(async () => (await fetch("/api/notes")).text()), /first/);
+    assert.ok(seen[file] > 3);
+    await ctx.close();
+  });
+}
+
+test("a file that stays away gets a message, in the page and for a page around it", { timeout: 60_000 * slow }, async () => {
+  root = join(tmp, "v1");
+  for (const [file, message] of [["page.js", /Some files of this site are missing/], ["fullstatic-sw.js", /did not start/], ["worker.js", /worker\.js did not load/]]) {
+    seen = {}; trouble = { [file]: "gone" };
+    const ctx = await browser.newContext(), page = await ctx.newPage();
+    await page.goto("http://localhost:4730/repo/_fullstatic/public/style.css");
+    const said = page.evaluate(() => new Promise((r) => {
+      addEventListener("message", ({ data }) => data?.state === "failed" && r(`${data.base} ${data.title} ${data.detail}`));
+      document.body.append(Object.assign(document.createElement("iframe"), { src: "/repo/" }));
+    }));
+    assert.match(await said, message);
+    assert.match(await said, /^\/repo\/ /);
+    await ctx.close();
+  }
 });
 
 test("a machine is downloaded once, and an update brings only what changed", { timeout: 60_000 * slow }, async () => {

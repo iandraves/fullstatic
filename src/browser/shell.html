@@ -33,21 +33,28 @@ for (const f of ["sqlite3.wasm.gz", "worker.js"]) fetch("_fullstatic/" + f + "?v
 <div id="status" role="status"></div>
 <noscript>This app runs entirely in your browser, so it needs JavaScript.</noscript>
 <script>
-// Some hosts answer deep links with this page, where the path above does not lead to the site.
+// page.js did not load. Some hosts answer deep links with this page, and then the path above does not lead to the site. Or it was the connection.
 async function find() {
-  // The page that this writes keeps the flag: one that does not load either must not look again.
-  if (window.found) { document.body.textContent = "Some files of this site are missing."; return; }
-  const parts = location.pathname.split("/").slice(1, -1);
+  // The page that this writes keeps the count.
+  const n = window.tries = (window.tries || 0) + 1, parts = location.pathname.split("/").slice(1, -1);
+  if (n > 3) {
+    const title = document.body.textContent = "Some files of this site are missing.", detail = "If a new version was just published, try again in a minute.";
+    if (parent !== window) parent.postMessage({ fullstatic: "state", state: "failed", base: location.pathname.replace(/[^/]*$/, ""), title, detail }, location.origin);
+    return;
+  }
+  if (n > 1) await new Promise((r) => setTimeout(r, 250 * 4 ** (n - 1)));
   for (let i = 0; i <= parts.length; i++) {
     const base = "/" + parts.slice(0, i).map((p) => p + "/").join("");
     // Not just any answer: some hosts send a page for every path.
-    const js = await fetch(base + "_fullstatic/page.js?v=%VERSION%").catch(() => {});
+    const js = await fetch(base + "_fullstatic/page.js?v=%VERSION%", { cache: "reload" }).catch(() => {});
     if (!js || !js.ok || !(js.headers.get("content-type") || "").includes("javascript")) continue;
-    const text = await (await fetch(base + "_fullstatic/shell.html")).text();
-    window.found = true; document.open(); document.write(text.replace('<base href="./">', '<base href="' + base + '">')); document.close();
+    const r = await fetch(base + "_fullstatic/shell.html").catch(() => {});
+    if (!r || !r.ok) continue;
+    const text = await r.text();
+    document.open(); document.write(text.replace('<base href="./">', '<base href="' + base + '">')); document.close();
     return;
   }
-  document.body.textContent = "Not found";
+  find();
 }
 </script>
 <script type="module" src="_fullstatic/page.js?v=%VERSION%" onerror="find()"></script>
