@@ -85,7 +85,7 @@ SQLite databases in `/data` work in the default journal mode. For a write-ahead 
 Programs reach the app's own server at `http://app`:
 
 ```sh
-curl http://app/api/parcels
+curl http://app/api/notes
 ```
 
 That is also the way to give one program access to one site: let it call `http://app/…`, and send the request on with `fetch()` in `server.js`. The [machine example](../examples/machine/agents.js) does that: it adds an API key that Linux never sees, and gets programs from npm while the page is open.

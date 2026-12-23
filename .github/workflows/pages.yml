@@ -1,4 +1,4 @@
-# Publishes the website, with its two live examples, to GitHub Pages.
+# Publishes the website, with its live examples, to GitHub Pages.
 name: Pages
 on:
   push: { branches: [main] }

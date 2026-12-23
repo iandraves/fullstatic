@@ -9,6 +9,7 @@ fullstatic's own code is MIT ([LICENSE](LICENSE)). It builds on:
 | [xterm.js](https://github.com/xtermjs/xterm.js) | MIT | bundled in the inspector |
 | [esbuild](https://github.com/evanw/esbuild) | MIT | npm dependency, at build time only |
 | [Alpine Linux](https://alpinelinux.org) | per package | downloaded when a `Linuxfile` is built |
+| [opencode](https://github.com/anomalyco/opencode) | MIT, [text](examples/opencode/public/opencode-license.txt) | only in the opencode example, downloaded when it is built |
 
 `fullstatic build` writes the full license texts, and where to get the kernel's source, to `_fullstatic/LICENSES.txt` in the site. Keep that file when you publish a site that has a `Linuxfile`: the GPL asks for it. The GPL covers the kernel and the GPL programs in the image. Your app's code runs on top of them, as on any Linux machine.
 
