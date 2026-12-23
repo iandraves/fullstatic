@@ -106,13 +106,14 @@
   .hero { min-height: calc(100svh - 72px); align-content: start; }
   .hero h1 { font-size: round(down, 10vw, 20px); }
 }
-@media (min-width: 720px) and (max-width: 1119px), (min-width: 1120px) and (max-aspect-ratio: 11/10) {
+@media (min-width: 720px) and (max-width: 899px), (min-width: 900px) and (max-width: 1119px) and (max-aspect-ratio: 6/5), (min-width: 1120px) and (max-aspect-ratio: 11/10) {
   .say { grid-template-columns: minmax(0, 1fr) auto; column-gap: 40px; }
   .say > * { grid-column: 1; }
   .say > :is(h1, h2) { grid-column: 1 / -1; }
   .say > .act { grid-area: 2 / 2 / span 3; align-self: start; padding-top: 4px; }
 }
-@media (min-width: 1120px) and (min-aspect-ratio: 11/10) {
+/* Wide, and also small but lying on its side, as a tablet: text and stack next to each other. stack.js has the same rule. */
+@media (min-width: 1120px) and (min-aspect-ratio: 11/10), (min-width: 900px) and (min-aspect-ratio: 6/5) {
   .hero {
     --wide: calc(100vw - 2 * var(--side));
     align-content: stretch;
@@ -121,7 +122,7 @@
     grid-template-columns: 36% minmax(0, 1fr);
     min-height: max(600px, calc(100svh - 72px));
   }
-  .hero h1 { font-size: round(min(var(--wide) * .0765, 12.5svh), 20px); }
+  .hero h1 { font-size: round(down, min(var(--wide) * .0785, 13.5svh), 20px); }
   .hero h1 i { display: block; }
   .hero h1 span { white-space: nowrap; }
   .words { align-self: center; min-height: 0; padding: 0 24px 40px 0; }
@@ -130,6 +131,14 @@
   /* The slab of an open layer reaches into the text's half. */
   .scene > canvas { left: calc(var(--side) * -1 - 11vw); }
   .words > #more { max-width: calc(100% - 11vw); }
+}
+@media (min-width: 900px) and (max-width: 1279px) and (min-aspect-ratio: 6/5) {
+  .say h2 { font-size: 40px; }
+}
+@media (min-width: 900px) and (max-width: 1199px) and (min-aspect-ratio: 6/5) {
+  .hero h1 { font-size: 60px; }
+  .names { width: 224px; }
+  .live.server .took { position: absolute; right: 12px; bottom: 10px; padding: 2px 8px; background: #17171a; }
 }
 /* Without WebGL: the four layers as a list */
 .flat .scene { height: auto !important; }

@@ -164,11 +164,20 @@ test("the demos tune in, and the server moves into the page", long, async () => 
 
 test("the first screen shows only the stack", long, async () => {
   const { page } = await open();
-  for (const [width, height] of [[1017, 1079], [1280, 720], [1440, 900], [2000, 1043], [2560, 1300]]) {
+  for (const [width, height] of [[900, 740], [1017, 1079], [1024, 768], [1130, 800], [1210, 908], [1280, 720], [1290, 800], [1440, 900], [2000, 1043], [2560, 1300]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(150);
     const top = await page.evaluate(() => document.querySelector(".band").getBoundingClientRect().top);
     assert.ok(top >= height - 1, `${width} x ${height}: the next section starts at ${top}`);
+    const stack = await page.evaluate(() => document.querySelector("#names > button:last-child").getBoundingClientRect().bottom);
+    assert.ok(stack <= height, `${width} x ${height}: the stack ends at ${stack}`);
+    // Side by side, the words keep off the stack.
+    const [words, slabs] = await page.evaluate(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector("#before h1"));
+      return [range.getBoundingClientRect().right, document.querySelector("#scene").getBoundingClientRect()].map((v) => v.left ?? v);
+    });
+    if (slabs > 100) assert.ok(words <= slabs, `${width} x ${height}: the headline ends at ${words}, the stack starts at ${slabs}`);
   }
   await page.context().close();
 });

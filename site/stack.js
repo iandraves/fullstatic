@@ -7,6 +7,7 @@ import { createScene } from "./scene.js";
 import { PICTURE } from "./shapes.js";
 
 const canHover = matchMedia("(hover: hover)");
+const beside = matchMedia("(min-width: 1120px) and (min-aspect-ratio: 11/10), (min-width: 900px) and (min-aspect-ratio: 6/5)");
 const STATUS = { off: "off", starting: "starting", running: "live", stopped: "killed" };
 const APP = LAYERS.length - 1;
 /** How far apart the names are, and how tall */
@@ -125,7 +126,7 @@ scene = make() ?? plain();
 
 function lay() {
   const W = document.documentElement.clientWidth, r = box.getBoundingClientRect();
-  mode = W < 720 || document.body.classList.contains("flat") ? "narrow" : W >= 1120 && innerWidth / innerHeight >= 1.1 ? "wide" : "middle";
+  mode = W < 720 || document.body.classList.contains("flat") ? "narrow" : beside.matches ? "wide" : "middle";
   // Between a phone and a wide window, the stack takes the rest of the first screen.
   const rest = document.documentElement.clientHeight - (r.top + scrollY) - 20;
   box.style.height = mode === "middle" ? `${Math.round(Math.max(440, Math.min(rest, (r.width - 290) * 0.98 + 90)))}px` : "";
