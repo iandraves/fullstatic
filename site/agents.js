@@ -46,9 +46,15 @@ new ResizeObserver(() => {
   drawn = 0;
   draw();
 }).observe(noise);
-new IntersectionObserver(([entry], observer) => {
-  if (!entry.isIntersecting || calm.matches) return;
+new IntersectionObserver((entries, observer) => {
+  const { isIntersecting, boundingClientRect } = entries.at(-1);
+  if (!isIntersecting || calm.matches) return;
   observer.disconnect();
+  // Whoever jumps past the wall, or comes from below, finds all apps live.
+  if (boundingClientRect.top < 0) {
+    live = APPS;
+    return draw();
+  }
   const start = performance.now();
   requestAnimationFrame(function step(now) {
     const part = Math.min(1, Math.max(0, now - start) / 4200);
@@ -56,4 +62,4 @@ new IntersectionObserver(([entry], observer) => {
     draw();
     if (part < 1) requestAnimationFrame(step);
   });
-}, { threshold: 0.35 }).observe(wall);
+}, { threshold: 0.35, rootMargin: "1000000px 0px 0px" }).observe(wall);

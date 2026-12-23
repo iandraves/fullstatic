@@ -121,6 +121,20 @@ test("everything works again without a network", long, async () => {
   await context.close();
 });
 
+test("the thousand apps go live in view, and are live for whoever jumps past them", long, async () => {
+  for (const [to, counts] of [["#wall", true], [".proof", false]]) {
+    const { page } = await open({ reducedMotion: "no-preference" });
+    const first = await page.evaluate(async (to) => {
+      document.querySelector(to).scrollIntoView({ block: to === "#wall" ? "center" : "start", behavior: "instant" });
+      await new Promise((r) => setTimeout(r, 700));
+      return document.querySelector("#apps").textContent;
+    }, to);
+    if (counts) assert.ok(parseInt(first) < 1000 && first !== "1,000", first); else assert.equal(first, "1,000");
+    await page.locator("#apps", { hasText: "1,000" }).waitFor();
+    await page.context().close();
+  }
+});
+
 test("the page keeps its own files, and leaves the demos to their own service workers", long, async () => {
   const { page } = await open(), demos = ["demo/", "opencode/", "csv/"];
   await page.evaluate(async () => {
