@@ -15,6 +15,7 @@ If you have no Chrome or Chromium, run `npx playwright-core install chromium-hea
 | --- | --- |
 | `npm run test:node` | The runtime, the Linuxfile, the command line and the examples, on Node |
 | `npm run test:browser` | The browser runtime, new versions, crashes and recovery, and apps that deploy apps |
+| `npm run test:direct` | The browser runtime again, in a browser that refuses service workers |
 | `npm run test:site` | The website: Deploy, every layer, offline use and small screens |
 | `npm run typecheck` | |
 | `npm run site` | Builds the website and serves it as GitHub Pages does |

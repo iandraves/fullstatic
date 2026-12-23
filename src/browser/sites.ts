@@ -6,6 +6,8 @@ import { siteFiles, siteIndex, sitesCache, type SiteIndex } from "./protocol.ts"
 interface Options {
   /** The site that hosts the apps. */
   base: string; manifest: Manifest;
+  /** There is no service worker, which the apps need for an address of their own. */
+  direct: boolean;
   scratch(): SqlDriver;
   /** Compile and link a module without running it. Gives what is wrong, or "". */
   check(url: string): Promise<string>;
@@ -23,7 +25,7 @@ const SCRIPT = /\.m?js$/;
 const IMPORT = /(?<=^|[;}\n])(\s*(?:import\s*(?:[^"'`;()]*?\bfrom\s*)?|export\b[^"'`;()=]*?\bfrom\s*))(["'])([^"'\n]+)\2|(\bimport\(\s*)(["'])([^"'\n]+)\5/g;
 
 /** Deploys apps inside the browser: no bundler, because browsers load modules by themselves. */
-export function createSites({ base, manifest: host, scratch, check, changed }: Options): Sites {
+export function createSites({ base, manifest: host, direct, scratch, check, changed }: Options): Sites {
   const cache = () => caches.open(sitesCache(base)), url = (path: string) => location.origin + path;
   const read = async (): Promise<SiteIndex> => (await (await (await cache()).match(url(siteIndex(base))))?.json()) ?? {};
   const write = async (index: SiteIndex) => { await (await cache()).put(url(siteIndex(base)), Response.json(index)); changed(); };
@@ -48,6 +50,7 @@ export function createSites({ base, manifest: host, scratch, check, changed }: O
     note?: string;
     onLog?: (line: string) => void
   } = {}) {
+    if (direct) throw new FullstaticError("This browser blocks service workers, so it cannot give other apps an address.", "Open this site in an ordinary browser window.");
     if (!/^[a-z][a-z0-9-]{0,39}$/.test(name))
       throw new FullstaticError(
         `"${name}" cannot be an address.`,

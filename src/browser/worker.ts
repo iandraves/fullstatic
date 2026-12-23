@@ -15,6 +15,8 @@ interface Start {
   devtools: boolean;
   /** Leave Linux until something needs it. */
   lazy: boolean;
+  /** There is no service worker. */
+  direct: boolean;
 }
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -56,7 +58,7 @@ scope.onmessage = async (e: MessageEvent) => {
 const checks = new Map<string, (message: string) => void>();
 const check = (url: string) => new Promise<string>((r) => { checks.set(url, r); scope.postMessage({ t: "check", url }); });
 
-async function start({ base: b, manifest, devtools, lazy }: Start) {
+async function start({ base: b, manifest, devtools, lazy, direct }: Start) {
   base = b;
   const assets = `${location.origin}${base}_fullstatic/`, v = `?v=${manifest.runtime ?? manifest.version}`;
   // Deployed versions have an address of their own, so that the modules they import do too.
@@ -72,7 +74,7 @@ async function start({ base: b, manifest, devtools, lazy }: Start) {
       (n) => import(/* @vite-ignore */ n ? `${server}${server.includes("?") ? "&" : "?"}again=${n}` : server),
       (e) => !(e instanceof TypeError && /import/i.test(e.message))
     ) : null,
-    sites: manifest.host ? undefined : createSites({ base, manifest, scratch: storage.scratch, check, changed: () => {
+    sites: manifest.host ? undefined : createSites({ base, manifest, direct, scratch: storage.scratch, check, changed: () => {
       for (const p of ports) p.postMessage({ t: "sites" } satisfies FromServer);
     } }),
     reset: async () => { await runtime.close(); await storage.wipe(); scope.postMessage({ t: "reload" }); },
@@ -170,8 +172,10 @@ function serve(port: MessagePort) {
     if (m.t === "abort") { running.get(m.id)?.ac.abort(); running.delete(m.id); return; }
     if (m.t === "more") { const r = running.get(m.id); if (r) { r.allowed += m.chunks; r.go?.(); } return; }
     if (m.t === "nav") { profileOf(m); return; }
+    // Nobody waits for an answer any more. What changes something goes on to its end.
+    if (m.t === "bye") { ports.delete(port); for (const r of running.values()) if (r.reads) { r.ac.abort(); r.go?.(); } return; }
     if (m.t !== "req") return;
-    const ac = new AbortController(), run: Running = { ac, allowed: AHEAD };
+    const ac = new AbortController(), run: Running = { ac, allowed: AHEAD, reads: m.method === "GET" || m.method === "HEAD" };
     running.set(m.id, run);
     try { await answer(m, run, send); }
     catch (e) { if (!ac.signal.aborted) send({ t: "fail", id: m.id, message: (e as Error)?.message ?? String(e) }); }
@@ -180,7 +184,7 @@ function serve(port: MessagePort) {
 }
 
 /** A request that is being answered, and how many more chunks the page has room for. */
-interface Running { ac: AbortController; allowed: number; go?: () => void }
+interface Running { ac: AbortController; allowed: number; reads: boolean; go?: () => void }
 
 async function answer(m: WireRequest, run: Running, send: (m: FromServer, t?: Transferable[]) => void) {
   await ready;

@@ -1,13 +1,15 @@
 <!doctype html>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>%NAME%</title>
-<style>html { background: %BACKGROUND%; }</style>
+%SCREEN%
+<body><div id="status" role="status"></div>
 <script>
 // Static hosts answer deep links with this page. Find where the site is mounted, load the shell from
 // there, and keep the address the visitor asked for.
 async function find() {
   // The page that this writes keeps the flag: one that does not load either must not look again.
-  if (window.found) { document.body.textContent = "Some files of this site are missing."; return; }
+  if (window.found) return say("Some files of this site are missing.", "If a new version was just published, try again in a minute.", () => location.reload());
   const parts = location.pathname.split("/").slice(1, -1);
   for (let i = 0; i <= parts.length; i++) {
     const base = "/" + parts.slice(0, i).map((p) => p + "/").join("");
@@ -18,8 +20,8 @@ async function find() {
     window.found = true; document.open(); document.write(text.replace('<base href="./">', '<base href="' + base + '">')); document.close();
     return;
   }
-  document.body.textContent = "Not found";
+  say("There is nothing at this address.", location.pathname);
 }
 find();
 </script>
-<body></body>
+</body>

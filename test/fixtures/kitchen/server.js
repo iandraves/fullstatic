@@ -1,5 +1,6 @@
 import { sql, sh, files, publish, subscribe, linux, terminal } from "fullstatic/server";
 import { createAuth } from "fullstatic/auth";
+import loads from "./loads.js";
 
 let sent = 0; // chunks of /api/endless that the server has made
 
@@ -51,6 +52,10 @@ export default {
         sent = 0;
         return new Response(new ReadableStream({ pull(c) { sent++; c.enqueue(new Uint8Array(65536)); } }));
       case "GET /api/sent": return Response.json(sent);
+      case "GET /loads": return new Response(loads, { headers: { "content-type": "text/html" } });
+      case "GET /api/picture": return new Response('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>', { headers: { "content-type": "image/svg+xml" } });
+      case "GET /api/script.js": return new Response('document.body.dataset.classic = "server script"', { headers: { "content-type": "text/javascript" } });
+      case "GET /api/style.css": return new Response("#styled { color: rgb(4, 5, 6); }", { headers: { "content-type": "text/css" } });
       case "GET /report.csv": return new Response("a,b\n1,2\n", {
         headers: { "content-type": "text/csv", ...(url.search ? { "content-disposition": "attachment; filename*=UTF-8''s%C3%A4les.csv" } : {}) },
       });

@@ -1,6 +1,7 @@
 import { again } from "./again.ts";
 import { FRAME_PARAM, siteIndex, sitesCache } from "./protocol.ts";
 import type { Manifest } from "../core/types.ts";
+import type {} from "./direct.ts";
 
 /**
  * The shell: the only thing a visitor's browser loads by itself. One tab at a
@@ -11,7 +12,8 @@ const base = new URL("../", import.meta.url).pathname;
 const manifest: Manifest & { dev?: boolean } = JSON.parse(document.getElementById("fullstatic")!.textContent!);
 // A deployed app runs on the files of the site that deployed it.
 const host = manifest.host ?? base, build = manifest.runtime ?? manifest.version;
-const status = document.getElementById("status")!;
+/** From shell.html: the screen that people see until the app's first page is there, or when something is wrong. */
+declare const say: (title: string, detail: number | string, action?: () => void) => void;
 const fail = (title: string, detail = "") => {
   // The first problem is the cause; what follows from it would only hide it.
   if (document.documentElement.classList.contains("failed")) return;
@@ -19,14 +21,8 @@ const fail = (title: string, detail = "") => {
   detail = detail.split("\n").filter(
     (l) => !/^\s*at .*_fullstatic\/\w+\.js|^\w*@.*_fullstatic\/\w+\.js/.test(l)
   ).join("\n").replace(/https?:\/\/\S*?\/_fullstatic\/app\/(?:\w+\/)?/g, "");
-  document.documentElement.classList.add("failed");
   report("failed", { title, detail });
-  const add = (tag: string, props: object) => Object.assign(document.createElement(tag), props);
-  status.replaceChildren(
-    add("strong", { textContent: title }),
-    ...(detail ? [add("pre", { textContent: detail })] : []),
-    add("button", { textContent: "Try again", onclick: () => reload() })
-  );
+  say(title, detail, () => reload());
 };
 
 // Linux is a large download and a few hundred megabytes of memory. A device or a connection that is short of
@@ -39,6 +35,8 @@ const lazy = !!manifest.linuxOnDemand
   || (net?.downlink ?? 10) < 2;
 
 let worker: Worker | undefined, serverId = "", used = false, leaving = false;
+/** The browser's service worker, or what takes its place where the browser refuses one. */
+let reg: ServiceWorkerRegistration | undefined, pages: ReturnType<NonNullable<Window["fullstaticDirect"]>["open"]> | undefined;
 
 // Load the shell again, also when it is in a frame, where the same address would give the app's page.
 const reload = () => { const u = new URL(location.href); u.searchParams.set(FRAME_PARAM, "shell"); location.replace(u); };
@@ -65,16 +63,65 @@ function sendPort(to: ServiceWorker | null | undefined) {
   to.postMessage({ fullstatic: "port", id: serverId, base }, [ch.port2]);
 }
 
-/** The app's server answers through a service worker, so without one there is nothing to show. */
-const refused = (e?: Error) => fail(
-  "This browser blocks service workers here.",
-  !isSecureContext
-    ? "The app's server runs in one. Open this address over https:// or on localhost."
-    : `The app's server runs in one. Private windows, and pages shown inside another app, may turn them off. Open this address in an ordinary browser window.${e ? `\n\n${e.message}` : ""}`
-);
+/** Tabs without a service worker reach the app's server through the tab that runs it. */
+const guests = new Map<string, MessagePort>(), relay = new BroadcastChannel(`fullstatic ${base} direct`);
+relay.onmessage = ({ data: { hello, from, m } }) => {
+  if (!worker) return;
+  if (hello) return relay.postMessage({ lead: serverId });
+  if (!from) return;
+  let port = guests.get(from);
+  if (!port) {
+    const ch = new MessageChannel();
+    worker.postMessage({ t: "port", port: ch.port1 }, [ch.port1]);
+    guests.set(from, port = ch.port2);
+    port.onmessage = (e) => relay.postMessage({ to: from, m: e.data });
+  }
+  port.postMessage(m);
+  if (m.t === "bye") guests.delete(from);
+};
+
+/**
+ * Run the app in one tab. The lock is released when that tab goes away, however it goes. Tells whether this one
+ * runs it, and when it has started.
+ */
+async function lead(): Promise<[boolean, Promise<void>]> {
+  let mine!: () => void;
+  const leading = new Promise<void>((r) => { mine = r; });
+  void navigator.locks.request(`fullstatic ${base}${manifest.name}`, async () => { mine(); await new Promise(() => {}); });
+  const first = await Promise.race([leading.then(() => true), new Promise<false>((r) => setTimeout(r, 30, false))]);
+  const boot = leading.then(() => start());
+  if (first) boot.catch(() => {});
+  return [first, boot];
+}
+
+/** This browser refuses service workers. So the app's pages ask its server themselves. */
+async function direct() {
+  const load = (name: string) => new Promise<void>((ok, bad) => document.head.append(Object.assign(
+    document.createElement("script"),
+    { src: `${base}_fullstatic/${name}?v=${build}`, onload: () => ok(), onerror: () => bad(new Error(`${name} did not load.`)) }
+  )));
+  // Browsers keep a page for a while. A service worker would look for a new version of the app, so do that here.
+  const { version, assets } = await again(() => fetch(`${base}_fullstatic/assets.json`, { cache: "no-cache" }).then((r) => r.json()));
+  const key = `fullstatic ${base} version`;
+  if (version !== manifest.version && sessionStorage.getItem(key) !== version) { sessionStorage.setItem(key, version); return reload(); }
+  const [[first, boot]] = await Promise.all([lead(), again(() => load("direct.js"))]);
+  pages = window.fullstaticDirect!.open({ base, version: manifest.version, assets, shown });
+  if (worker) pages.lead(worker, serverId);
+  show(window.fullstaticDoor!.frame(location.href));
+  if (first) await boot;
+}
 
 async function main() {
-  if (!("serviceWorker" in navigator) || !navigator.locks) return refused();
+  // A page of the app went to an address that the web host answers, with this shell: back to the app.
+  for (let w: Window = window; w !== w.parent;) {
+    w = w.parent;
+    try { if (w.fullstaticDoor?.base === base) return location.replace(w.fullstaticDoor.frame(location.href)); } catch { break; }
+  }
+  if (!isSecureContext || !navigator.locks) return fail(
+    "This address is not secure.",
+    "Browsers keep what the app needs, such as storage, for secure addresses. Open it over https:// or on localhost."
+  );
+  if (!("serviceWorker" in navigator)) return direct();
   const sw = navigator.serviceWorker;
   sw.addEventListener("message", ({ data: m, source }) => {
     if (m?.base !== base) return;
@@ -88,7 +135,7 @@ async function main() {
   const ours = () => sw.controller?.scriptURL === new URL(`${host}fullstatic-sw.js`, location.href).href;
   let had = ours(), claim!: () => void;
   const claimed = new Promise<void>((r) => { claim = r; });
-  let reg: ServiceWorkerRegistration | undefined, old = false;
+  let old = false;
   sw.addEventListener("controllerchange", () => {
     sendPort(sw.controller);
     if (!ours()) return;
@@ -105,28 +152,25 @@ async function main() {
   };
   document.addEventListener("visibilitychange", renew);
 
+  const file = `${host}fullstatic-sw.js`, register = () => sw.register(file, { scope: host, updateViaCache: "none" });
+  let refused = false;
   try {
-    // A TypeError means that the file did not arrive.
-    reg = await again(() => sw.register(`${host}fullstatic-sw.js`, { scope: host, updateViaCache: "none" }), (e) => e.name !== "TypeError");
+    reg = await again(() => register().catch(async (e) => {
+      // A TypeError may mean that the file did not arrive. If it arrives here, and still not there, the browser refuses.
+      const here = e.name !== "TypeError" || await fetch(file, { cache: "no-cache" }).then((r) => r.ok && /javascript/.test(r.headers.get("content-type") ?? ""), () => false);
+      return here ? register().catch((e) => { refused = true; throw e; }) : Promise.reject(e);
+    }), () => refused);
   } catch (e: any) {
-    if (e.name !== "TypeError") return refused(e);
-    return fail("The app's service worker did not load.", `Reload the page. If that does not help, restart the browser.\n\n${e.message.replace(/^.*\): /s, "")}`);
+    if (!refused) return fail("A part of the app did not load.", `Check the connection, and try again.\n\n${e.message.replace(/^.*\): /s, "")}`);
   }
-  if (!reg) return refused();
-
-  // Run the app in one tab. The lock is released when that tab goes away, however it goes.
-  let lead!: () => void;
-  const leading = new Promise<void>((r) => { lead = r; });
-  void navigator.locks.request(`fullstatic ${base}${manifest.name}`, async () => { lead(); await new Promise(() => {}); });
-  const first = await Promise.race([leading.then(() => true), new Promise<false>((r) => setTimeout(r, 30, false))]);
-  const boot = leading.then(() => start(reg));
-  if (first) boot.catch(() => {});
+  if (!reg) return direct();
+  const [first, boot] = await lead();
 
   // A forced reload leaves the page uncontrolled although the worker is there: ask it to take the page.
   if (!had) { reg.active?.postMessage({ fullstatic: "claim" }); await claimed; }
   // Browsers look for a new version a few seconds after a visit. Look now, before the old one is in use.
   else void reg.update().catch(() => { /* no network */ });
-  const arriving = () => reg.installing?.addEventListener("statechange", renew);
+  const arriving = () => reg!.installing?.addEventListener("statechange", renew);
   reg.addEventListener("updatefound", arriving); arriving(); renew();
   // A forced reload goes past the service worker, so a deployed app's address gives this site: load it again.
   if (!manifest.host) {
@@ -134,7 +178,9 @@ async function main() {
     if (apps && Object.hasOwn(apps, location.pathname.slice(base.length).split("/")[0]!)) return reload();
   }
   if (worker) sendPort(sw.controller);
-  show(reg);
+  const url = new URL(location.href);
+  url.searchParams.set(FRAME_PARAM, "1");
+  show(url.href);
   if (first) await boot;
 }
 
@@ -160,7 +206,7 @@ async function change(from: ServiceWorker, to: ServiceWorker) {
   setTimeout(reload, 400);
 }
 
-function start(reg: ServiceWorkerRegistration, tries = 0): Promise<void> {
+function start(tries = 0): Promise<void> {
   return new Promise((resolve, reject) => {
     if (leaving) return;
     serverId = crypto.randomUUID();
@@ -169,25 +215,24 @@ function start(reg: ServiceWorkerRegistration, tries = 0): Promise<void> {
       // Without a message, it did not load.
       if (!e.message && tries < 3) {
         mine.terminate();
-        setTimeout(() => { if (worker === mine) start(reg, tries + 1).then(resolve, reject); }, 300 * 4 ** tries);
+        setTimeout(() => { if (worker === mine) start(tries + 1).then(resolve, reject); }, 300 * 4 ** tries);
         return;
       }
-      const message = e.message || "worker.js did not load. If a new version was just published, reload the page.";
+      const message = e.message || "worker.js did not load. If a new version was just published, try again in a minute.";
       fail("The app did not start.", message); reject(new Error(message));
     };
     worker.onmessage = async ({ data: m }) => {
       if (m.t === "ready") {
         Object.assign(globalThis, { __fullstaticReady: performance.now() });
+        say("", 0.8);
         resolve(); announce("ready", { bootMs: m.bootMs, persistent: m.persistent });
         navigator.storage?.persist?.().catch(() => {});
-        (navigator.serviceWorker.controller ?? reg.active)?.postMessage({ fullstatic: "precache", linux: !lazy });
+        precache(!lazy);
       } else if (m.t === "failed") {
         fail("The app did not start.", m.stack?.includes(m.message) ? m.stack : m.message);
         reject(new Error(m.message));
       }
-      else if (m.t === "linux" && lazy) (
-        navigator.serviceWorker.controller ?? reg.active
-      )?.postMessage({ fullstatic: "precache", linux: true });
+      else if (m.t === "linux" && lazy) precache(true);
       else if (m.t === "reload") reload();
       else if (m.t === "check") {
         const w = new Worker(`${base}_fullstatic/check.js?v=${build}`, { type: "module" });
@@ -195,27 +240,35 @@ function start(reg: ServiceWorkerRegistration, tries = 0): Promise<void> {
         w.onmessage = (e) => done(e.data); w.onerror = () => done("The code could not be checked."); w.postMessage(m.url);
       }
     };
-    worker.postMessage({ t: "start", base, manifest, devtools: true, lazy });
-    sendPort(navigator.serviceWorker.controller);
+    worker.postMessage({ t: "start", base, manifest, devtools: true, lazy, direct: !reg });
+    sendPort(navigator.serviceWorker?.controller);
+    pages?.lead(worker, serverId);
+    guests.clear();
+    relay.postMessage({ lead: serverId });
   });
 }
+/** Keep the app for visits without a network. Only a service worker can. */
+const precache = (linux: boolean) => {
+  if (reg) (navigator.serviceWorker.controller ?? reg.active)?.postMessage({ fullstatic: "precache", linux });
+};
 
 // Pages that are hidden may be closed at any time, without another word.
 const flush = () => worker?.postMessage({ t: "flush" });
 document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
 addEventListener("pagehide", flush);
 
-function show(reg: ServiceWorkerRegistration) {
+const frame = document.createElement("iframe");
+/** The app's first page is there. */
+function shown() {
+  if (document.documentElement.classList.contains("ready")) return;
+  document.documentElement.classList.add("ready");
+  frame.contentWindow?.focus();
+  if (!worker) report("ready", { bootMs: 0 });
+}
+function show(url: string) {
   if (leaving) return;
-  const frame = document.createElement("iframe");
-  const url = new URL(location.href);
-  url.searchParams.set(FRAME_PARAM, "1");
-  frame.src = url.href; frame.title = manifest.name; frame.allow = "clipboard-read; clipboard-write; fullscreen";
-  frame.addEventListener("load", () => {
-    document.documentElement.classList.add("ready");
-    frame.contentWindow?.focus();
-    if (!worker) report("ready", { bootMs: 0 });
-  }, { once: true });
+  frame.src = url; frame.title = manifest.name; frame.allow = "clipboard-read; clipboard-write; fullscreen";
+  if (!pages) frame.addEventListener("load", shown, { once: true });
   document.body.append(frame);
 
   let inspector: Promise<{ toggle(tab?: string): void; show(o: object): void; fell(): void }> | undefined;
@@ -229,7 +282,7 @@ function show(reg: ServiceWorkerRegistration) {
     document.documentElement.classList.remove("failed");
     announce("stopped");
     void inspector?.then((i) => i.fell());
-    start(reg).catch(() => {});
+    start().catch(() => {});
   };
   tabs.onmessage = ({ data: m }) => {
     if (m === "restart") { if (worker) restart(); }
@@ -261,10 +314,10 @@ if (manifest.dev) {
   const es = new EventSource(`${base}__dev`);
   es.addEventListener("rebuild", async (e) => {
     // Back to the version this page already has (an error was undone): there is no new worker to wait for.
-    if (JSON.parse((e as MessageEvent).data) === manifest.version) { reload(); return; }
+    if (JSON.parse((e as MessageEvent).data) === manifest.version || !reg) { reload(); return; }
     await (await navigator.serviceWorker.getRegistration(host))?.update();
   });
   es.addEventListener("error-build", (e) => fail("Build failed", JSON.parse((e as MessageEvent).data)));
 }
-setTimeout(() => { if (!/ready|failed/.test(document.documentElement.className)) status.textContent = "Starting"; }, 700);
+setTimeout(() => { if (!/ready|failed/.test(document.documentElement.className)) say(`Starting ${manifest.name}`, 0.4); }, 700);
 main().catch((e) => fail("The app did not start.", e?.stack ?? String(e)));

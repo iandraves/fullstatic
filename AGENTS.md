@@ -5,7 +5,7 @@ For building an app *with* fullstatic, read [template/AGENTS.md](template/AGENTS
 ## Map
 
 - `src/core/`: the runtime, with no browser or Node code in it. `runtime.ts` (requests, tooling API), `sql.ts`, `volume.ts` (`/data`), `linux.ts`, `terminal.ts`, `http.ts` (`http://app` for Linux), `events.ts`, `cookies.ts`.
-- `src/browser/`: `page.ts` (the shell: elects the tab that runs the app), `sw.ts` (service worker: static files or the app), `worker.ts` (the app), `sqlite.ts` (driver), `bridge.ts` (runs in every page of the app: base path, profiles, reconnecting events), `inspector.ts`.
+- `src/browser/`: `page.ts` (the shell: elects the tab that runs the app), `sw.ts` (service worker: static files or the app), `direct.ts` (takes its place in each page where the browser refuses service workers), `calls.ts` (requests over a message channel, for both), `screen.html` (what people see while the app starts, and errors), `worker.ts` (the app), `sqlite.ts` (driver), `bridge.ts` (runs in every page of the app: base path, profiles, reconnecting events), `inspector.ts`.
 - `src/node/`: the same runtime on Node, for `fullstatic/test`, `fullstatic start` and the CLI.
 - `src/cli/`: `main.ts` (commands), `project.ts` (loads an app, writes a site), `linuxfile.ts` (parser), `image.ts` (snapshots), `serve.ts`.
 - `src/gateway/`: a small C program in the machine that connects Linux to the app. `npm run gateway` compiles it, inside Linux.

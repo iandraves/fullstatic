@@ -199,7 +199,7 @@ export function writeSite(p: Project, out: string, opts: { dev?: boolean } = {})
   mkdirSync(join(runtimeDir, "public"), { recursive: true });
   const src = join(here, "browser");
   const runtime = readdirSync(src).filter(
-    (f) => !/^(build-id|LICENSES-linux\.txt|sw\.js|shell\.html|404\.html)$/.test(f) && (manifest.linux || !f.startsWith("linux-"))
+    (f) => !/^(build-id|LICENSES-linux\.txt|sw\.js|(shell|404|frame)\.html)$/.test(f) && (manifest.linux || !f.startsWith("linux-"))
   );
   for (const f of runtime) cpSync(join(src, f), join(runtimeDir, f), { recursive: true });
   for (const [url, s] of p.files) {
@@ -245,6 +245,7 @@ export function writeSite(p: Project, out: string, opts: { dev?: boolean } = {})
     ? `<link rel="icon" href="_fullstatic/public${manifest.icon.startsWith("/") ? "" : "/"}${escapeHtml(manifest.icon)}">`
     : '<link rel="icon" href="data:,">';
   const fill = (f: string) => readFileSync(join(src, f), "utf8")
+    .replace("%SCREEN%", () => readFileSync(join(src, "screen.html"), "utf8"))
     .replace(/^#inspect.*\n/gm, page.inspector ? "$&" : "")
     .replaceAll(
       "%NAME%",
@@ -258,8 +259,11 @@ export function writeSite(p: Project, out: string, opts: { dev?: boolean } = {})
   writeFileSync(join(out, "index.html"), shell);
   writeFileSync(join(runtimeDir, "shell.html"), shell);
   writeFileSync(join(out, "404.html"), fill("404.html"));
+  writeFileSync(join(runtimeDir, "frame.html"), fill("frame.html"));
+  writeFileSync(join(runtimeDir, "assets.json"), JSON.stringify({ version: manifest.version, assets: manifest.assets }));
   writeFileSync(join(out, ".nojekyll"), "");
-  const all = Object.fromEntries(walk(runtimeDir).map((f) => [`_fullstatic/${relative(runtimeDir, f).split("\\").join("/")}`, hash(f)]));
+  // Three files are only for browsers without a service worker.
+  const all = Object.fromEntries(walk(runtimeDir).filter((f) => !/\/(direct\.js|frame\.html|assets\.json)$/.test(f) || f.includes("/public/")).map((f) => [`_fullstatic/${relative(runtimeDir, f).split("\\").join("/")}`, hash(f)]));
   writeFileSync(
     join(out, "fullstatic-sw.js"),
     `const __ASSETS__ = ${JSON.stringify(manifest.assets)}, __VERSION__ = ${JSON.stringify(manifest.version)}, __PRECACHE__ = ${JSON.stringify(all)};\n${readFileSync(join(src, "sw.js"), "utf8")}`

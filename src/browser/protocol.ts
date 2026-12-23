@@ -9,7 +9,9 @@ export type ToServer = WireRequest | { t: "abort"; id: number } | { t: "more"; i
   client: string;
   next: string;
   profile?: string
-} | { t: "ping" };
+}
+  /** The page has left. */
+  | { t: "bye" };
 export type FromServer =
   | { t: "res"; id: number; status: number; headers: [string, string][]; body: string | Uint8Array | null; stream: boolean }
   | { t: "chunk"; id: number; data: Uint8Array }
@@ -24,6 +26,13 @@ export const AHEAD = 32;
 export const PROFILE_PARAM = "__profile";
 /** "1" asks for the app's page inside the shell, "shell" for the shell itself, also in a frame. */
 export const FRAME_PARAM = "__fullstatic";
+
+/** The static file that a path stands for, as web hosts see it: "/about" may be about.html or about/index.html. */
+export function fileFor(assets: Record<string, unknown>, path: string): string | undefined {
+  let p: string;
+  try { p = decodeURI(path); } catch { return; }
+  return [p, ...(p.endsWith("/") ? [`${p}index.html`] : [`${p}.html`, `${p}/index.html`])].find((f) => Object.hasOwn(assets, f));
+}
 
 /** Where deployed apps are kept, in Cache Storage: apart from the site's own cache, which every build replaces. */
 export const sitesCache = (base: string) => `fullstatic-sites ${base}`;

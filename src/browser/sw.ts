@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
-import { AHEAD, FRAME_PARAM, PROFILE_PARAM, siteFiles, siteIndex, sitesCache, type FromServer, type SiteIndex, type WireRequest } from "./protocol.ts";
+import { Calls } from "./calls.ts";
+import { fileFor, FRAME_PARAM, PROFILE_PARAM, siteFiles, siteIndex, sitesCache, type SiteIndex } from "./protocol.ts";
 
 /** Filled in by the CLI. The text changes with every build, which is what makes browsers update the worker. */
 declare const __ASSETS__: Record<string, { type: string; size: number }>;
@@ -31,90 +32,20 @@ sw.addEventListener("activate", (e) => e.waitUntil((async () => {
   await sw.clients.claim();
 })()));
 
-interface Pending {
-  req: WireRequest;
-  resolve: (r: Response) => void;
-  stream?: ReadableStreamDefaultController<Uint8Array>;
-  /** Chunks of the answer that came, and how many the app may have sent. */
-  got: number;
-  allowed?: number
-}
-let nextId = 1;
-
 /** One app: the site itself, or one that it deployed under an address of its own. */
 class Site {
-  #pending = new Map<number, Pending>();
-  #port?: MessagePort; #portId = ""; #waiting: (() => void)[] = []; #asked = 0;
+  #asked = 0;
+  readonly calls = new Calls({
+    // The browser stops idle service workers, and the port goes with them: ask the pages for a new one.
+    missing: async () => {
+      if (Date.now() - this.#asked > 100) { this.#asked = Date.now(); await tell({ fullstatic: "port?", base: this.base }); }
+    },
+    sites: () => refresh(),
+  });
   constructor(readonly base: string, public assets: Record<string, { type: string; size: number }>, public deployed?: {
     files: string;
     manifest: any
   }) {}
-
-  // ── The app, on the other end of a MessagePort ─────────────────────────
-
-  connect(p: MessagePort, id: string) {
-    const replaced = this.#port && this.#portId !== id;
-    this.#port = p; this.#portId = id;
-    p.onmessage = (e: MessageEvent<FromServer>) => this.#receive(e.data);
-    if (replaced) {
-      // The tab that ran the app is gone and this is its successor. Requests that
-      // cannot have changed anything run again; the page decides about the others.
-      for (const [rid, q] of [...this.#pending]) {
-        if (q.stream) { try { q.stream.close(); } catch { /* cancelled */ } this.#pending.delete(rid); }
-        else if (q.req.method === "GET" || q.req.method === "HEAD") p.postMessage(q.req);
-        else { this.#pending.delete(rid); q.resolve(new Response("The app restarted during this request.", { status: 503 })); }
-      }
-    }
-    this.#waiting.splice(0).forEach((f) => f());
-  }
-
-  /** End what is open. Event streams connect again by themselves, to the next version. */
-  end() {
-    for (const [id, q] of this.#pending) {
-      this.#port?.postMessage({ t: "abort", id });
-      if (q.stream) { try { q.stream.close(); } catch { /* cancelled */ } }
-      else q.resolve(updating());
-    }
-    this.#pending.clear();
-    this.#waiting.splice(0).forEach((f) => f());
-  }
-
-  #receive(m: FromServer) {
-    if (m.t === "sites") { refresh(); return; }
-    const q = this.#pending.get(m.id);
-    if (!q) return;
-    if (m.t === "res") {
-      let body: any = m.body;
-      if (m.stream) {
-        q.allowed = AHEAD;
-        body = new ReadableStream<Uint8Array>({
-          start: (c) => { q.stream = c; },
-          // Allow as many more as there is room for, a few at a time.
-          pull: (c) => {
-            const more = q.allowed! - q.got > AHEAD / 2 ? 0 : q.got + c.desiredSize! - q.allowed!;
-            if (more > 0) { q.allowed! += more; this.#port?.postMessage({ t: "more", id: m.id, chunks: more }); }
-          },
-          cancel: () => { this.#pending.delete(m.id); this.#port?.postMessage({ t: "abort", id: m.id }); },
-        }, { highWaterMark: AHEAD });
-      } else this.#pending.delete(m.id);
-      q.resolve(new Response([204, 205, 304].includes(m.status) ? null : body, { status: m.status, headers: m.headers }));
-    } else if (m.t === "chunk") { q.got++; try { q.stream?.enqueue(m.data); } catch { /* cancelled */ } }
-    else if (m.t === "end") { this.#pending.delete(m.id); try { q.stream?.close(); } catch { /* cancelled */ } }
-    else {
-      this.#pending.delete(m.id);
-      if (q.stream) q.stream.error(new Error(m.message));
-      else q.resolve(new Response(m.message, { status: 502 }));
-    }
-  }
-
-  /** The browser stops idle service workers, and the port goes with them: ask the pages for a new one. */
-  async #server(): Promise<MessagePort | undefined> {
-    if (this.#port) return this.#port;
-    const got = new Promise<void>((r) => this.#waiting.push(r));
-    if (Date.now() - this.#asked > 100) { this.#asked = Date.now(); await tell({ fullstatic: "port?", base: this.base }); }
-    await got;
-    return this.#port;
-  }
 
   // ── Requests ───────────────────────────────────────────────────────────
 
@@ -128,33 +59,24 @@ class Site {
     }
 
     if (req.method === "GET" || req.method === "HEAD") {
-      const file = this.#find(path);
+      const file = fileFor(this.assets, path);
       if (file) {
         // Static pages do not reach the app, but it has to know which profile they belong to.
         if (req.mode === "navigate")
-          (await this.#server())?.postMessage(
+          await this.calls.tell(
             { t: "nav", client: e.clientId || (e as any).replacesClientId || "", next: e.resultingClientId, profile }
           );
         return this.#html(await this.asset(req, `public${encodeURI(file)}`, this.assets[file]!.type), req);
       }
     }
-    const id = nextId++, from = e.clientId || (e as any).replacesClientId || "";
+    if (retired) return updating();
+    const from = e.clientId || (e as any).replacesClientId || "";
     const body = req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer();
-    const wire: WireRequest = {
-      t: "req", id, method: req.method, url: `${url.origin}${path}${url.search}`, headers: [...req.headers], body,
+    const answer = await this.calls.send({
+      method: req.method, url: `${url.origin}${path}${url.search}`, headers: [...req.headers], body,
       client: from, next: req.mode === "navigate" ? e.resultingClientId : "", profile,
-    };
-    const p = retired ? undefined : await this.#server();
-    if (!p) return updating();
-    return this.#html(await new Promise<Response>((resolve) => {
-      this.#pending.set(id, { req: wire, resolve, got: 0 });
-      req.signal.addEventListener("abort", () => {
-        if (!this.#pending.delete(id)) return;
-        this.#port?.postMessage({ t: "abort", id });
-        resolve(Response.error()); // nobody waits for it, except the browser, before it lets this worker go
-      });
-      p.postMessage(wire); // the body is copied, not moved, so that a GET can be sent again
-    }), req);
+    }, req.signal);
+    return answer ? this.#html(answer, req) : updating();
   }
 
   /** Is this navigation for the app inside the shell, or for a tab that still needs the shell? */
@@ -165,15 +87,6 @@ class Site {
     // leave clientId empty for a frame's first load, so go by the referrer as well.
     const here = sw.location.origin + this.base;
     return e.request.referrer.startsWith(here) || !!(e.clientId && (await sw.clients.get(e.clientId))?.url.startsWith(here));
-  }
-
-  #find(path: string): string | undefined {
-    let p: string;
-    try { p = decodeURI(path); } catch { return; }
-    if (Object.hasOwn(this.assets, p)) return p;
-    for (const alt of p.endsWith("/") ? [`${p}index.html`] : [`${p}.html`, `${p}/index.html`])
-      if (Object.hasOwn(this.assets, alt)) return alt;
-    return;
   }
 
   async #shell(): Promise<Response> {
@@ -319,7 +232,7 @@ async function tell(message: unknown) {
 
 sw.addEventListener("message", (e) => {
   const m = e.data;
-  if (m?.fullstatic === "port") e.waitUntil(resolve(m.base).then(([s]) => s.connect(e.ports[0]!, m.id)));
+  if (m?.fullstatic === "port") e.waitUntil(resolve(m.base).then(([s]) => s.calls.connect(e.ports[0]!, m.id)));
   else if (m?.fullstatic === "claim") e.waitUntil(sw.clients.claim());
   else if (m?.fullstatic === "precache") e.waitUntil(precache(m.linux));
   // A page sends these two to change to a new version: the first to the old worker, the second to the new one.
@@ -334,7 +247,7 @@ sw.addEventListener("message", (e) => {
 let retired: ReturnType<typeof setTimeout> | undefined, stop = new AbortController();
 function retire() {
   stop.abort(); stop = new AbortController();
-  for (const s of [host, ...deployed.values()]) s.end();
+  for (const s of [host, ...deployed.values()]) s.calls.end(updating);
   // Still here? Then the new worker did not start, and this one goes on.
   clearTimeout(retired); retired = setTimeout(() => { retired = undefined; }, 1500);
 }

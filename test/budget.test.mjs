@@ -22,7 +22,7 @@ test("download budgets", () => {
     ) / 1000;
     const _ = (f) => `_fullstatic/${f}`;
     const budgets = {
-      "until the page shows": [wire("index.html", "fullstatic-sw.js", _("page.js"), _("bridge.js")), 12.5],
+      "until the page shows": [wire("index.html", "fullstatic-sw.js", _("page.js"), _("bridge.js")), 13.5],
       "until the server answers": [
         wire(
           "index.html",

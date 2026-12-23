@@ -141,7 +141,7 @@ Events reach the pages of this site in the visitor's own browser. They reach oth
 
 In the page, `listen("/api/events", { order: (o) => {} })` from `fullstatic/client`, or a plain `EventSource`. The filter runs for every event and may be async. An event passes only if the filter gives `true`; if it throws, nothing is sent. Look the user up inside the filter, as above, and a changed role applies to streams that are already open.
 
-These are [server-sent events](https://developer.mozilla.org/docs/Web/API/Server-sent_events). WebSockets do not pass through a service worker, so use events for one direction and `fetch` for the other.
+These are [server-sent events](https://developer.mozilla.org/docs/Web/API/Server-sent_events). WebSockets do not reach a server in the browser, so use events for one direction and `fetch` for the other.
 
 ## `every`
 

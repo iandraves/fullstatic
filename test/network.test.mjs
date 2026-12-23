@@ -68,7 +68,7 @@ test("downloads that break, are damaged or come from an older version are repeat
   delete stored["_fullstatic/offline-ready"];
   for (const [path, sha] of Object.entries(stored))
     assert.equal(sha, createHash("sha256").update(readFileSync(join(root, path))).digest("hex"), path);
-  for (const f of readdirSync(join(root, "_fullstatic"), { withFileTypes: true })) if (f.isFile()) assert.ok(stored[`_fullstatic/${f.name}`], f.name);
+  for (const f of readdirSync(join(root, "_fullstatic"), { withFileTypes: true })) if (f.isFile() && !/^(direct\.js|frame\.html|assets\.json)$/.test(f.name)) assert.ok(stored[`_fullstatic/${f.name}`], f.name);
   for (const start of Object.keys(trouble)) assert.ok(Object.entries(seen).some(([f, n]) => f.startsWith(start) && n > 1), start);
   await ctx.setOffline(true);
   const again = await visit(ctx);
@@ -88,7 +88,7 @@ for (const file of ["page.js", "fullstatic-sw.js", "worker.js", "sqlite3.wasm.gz
 
 test("a file that stays away gets a message, in the page and for a page around it", { timeout: 60_000 * slow }, async () => {
   root = join(tmp, "v1");
-  for (const [file, message] of [["page.js", /Some files of this site are missing/], ["fullstatic-sw.js", /service worker did not load\. Reload the page/], ["worker.js", /worker\.js did not load/]]) {
+  for (const [file, message] of [["page.js", /Some files of this site are missing/], ["fullstatic-sw.js", /A part of the app did not load\. Check the connection/], ["worker.js", /worker\.js did not load/]]) {
     seen = {}; trouble = { [file]: "gone" };
     const ctx = await browser.newContext(), page = await ctx.newPage();
     await page.goto("http://localhost:4730/repo/_fullstatic/public/style.css");

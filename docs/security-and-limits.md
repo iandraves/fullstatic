@@ -36,7 +36,7 @@ When rules must hold against users, as in a real company's approvals, run the ap
 | Linux memory | About 200 MB while the machine is running. `MEMORY` can give it up to 2032. |
 | Linux software | Alpine packages for `aarch64`. No Docker images, no nested containers, no graphics. |
 | First download | About 500 KB for the app, plus 13 MB or more if there is a Linuxfile (30 MB with Python): in the background, or at the first use on weak devices and slow connections. |
-| Search engines | See a page that needs JavaScript and a service worker. Put public content on ordinary pages. |
+| Search engines | See a page that needs JavaScript. Put public content on ordinary pages. |
 
 ## Browsers
 
@@ -46,7 +46,9 @@ When rules must hold against users, as in a real company's approvals, run the ap
 | Firefox | Not tested yet | 153 and later, according to unkernel |
 | Safari | Not tested yet | 27 and later, according to unkernel |
 
-In a browser that cannot run Linux, the rest of the app works and `sh` throws an error that explains why. Service workers need HTTPS, or `localhost`. Some private windows turn them off; the app then says so.
+In a browser that cannot run Linux, the rest of the app works and `sh` throws an error that explains why. The site has to be served over HTTPS, or from `localhost`.
+
+Where a browser refuses service workers, as some private windows and the browsers inside other programs do, the app runs without one. Then it does not open without a network, `Content-Security-Policy` headers of your server have no effect (a `<meta>` tag does), modules that your server generates cannot be imported, and [`sites`](server.md#sites) cannot give other apps an address.
 
 ## Reporting a vulnerability
 

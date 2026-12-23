@@ -10,7 +10,10 @@ import { chromium } from "playwright-core";
 import { QUERIES } from "./queries.mjs";
 import { findChromium, slow } from "./chromium.mjs";
 
-const dir = fileURLToPath(new URL("fixtures/kitchen", import.meta.url));
+// direct.test.mjs runs all of this in a browser that refuses service workers.
+const direct = !!process.env.FULLSTATIC_DIRECT, port = (n) => (direct ? 4750 : 4710) + n, withWorker = { skip: direct && "only a service worker can do this" };
+const fixture = fileURLToPath(new URL("fixtures/kitchen", import.meta.url));
+const dir = direct ? join(mkdtempSync(join(tmpdir(), "fullstatic-direct-")), "kitchen") : fixture;
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 let server, browser, url;
 async function preview(port, out = "dist") {
@@ -22,13 +25,20 @@ async function preview(port, out = "dist") {
   await new Promise((r) => p.stderr.once("data", r));
   return [p, `http://localhost:${port}/repo/`];
 }
+/** What browsers say that are inside other apps, for example */
+const refuse = () => { ServiceWorkerContainer.prototype.register = () => Promise.reject(new TypeError("Failed to register a ServiceWorker: An unknown error occurred when fetching the script.")); };
 before(async () => {
+  if (direct) cpSync(fixture, dir, { recursive: true, filter: (f) => !/dist2?$|\.fullstatic$/.test(f) });
   execFileSync(process.execPath, [cli, "build", "--dir", dir], { stdio: "ignore" });
   execFileSync(process.execPath, [cli, "build", "--dir", dir, "--out", "dist2"], { stdio: "ignore" });
-  [server, url] = await preview(4710);
+  [server, url] = await preview(port(0));
   browser = await chromium.launch({ executablePath: findChromium() });
+  if (direct) {
+    const make = browser.newContext.bind(browser);
+    browser.newContext = async (options) => { const ctx = await make(options); await ctx.addInitScript(refuse); return ctx; };
+  }
 });
-after(async () => { await browser?.close(); server?.kill(); });
+after(async () => { await browser?.close(); server?.kill(); if (direct) rmSync(join(dir, ".."), { recursive: true }); });
 
 async function open(ctx, at = "", site = url) {
   ctx.setDefaultTimeout(8000 * slow);
@@ -36,6 +46,7 @@ async function open(ctx, at = "", site = url) {
   page.on("pageerror", (e) => console.log("pageerror", e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/status of 4/.test(m.text())) console.log("console:", m.text()); });
   await page.goto(site + at);
+  await page.waitForSelector(".ready");
   const frame = await (await page.waitForSelector("iframe")).contentFrame();
   await frame.waitForLoadState();
   return { page, frame };
@@ -76,6 +87,78 @@ test("queries give what they give on Node", async () => {
     else assert.deepEqual(answer.rows, JSON.parse(JSON.stringify(gives, (_, v) => typeof v === "bigint" ? String(v) : v)), text);
   }
   await ctx.close();
+});
+
+test("everything that a page can load: pictures, styles, scripts, frames, older requests", async () => {
+  const ctx = await browser.newContext(), { page, frame } = await open(ctx, "loads");
+  await frame.waitForFunction(() => document.readyState === "complete" && document.body.dataset.done);
+  // What the page's HTML has: files of the site, and answers of the server
+  assert.deepEqual(await frame.evaluate(() => [...document.images].map((i) => [i.id, i.naturalWidth])), [["file", 8], ["set", 8], ["server", 16], ["made", 8], ["html", 8], ["html-server", 16]]);
+  assert.deepEqual(await frame.evaluate(() => ({ ...document.body.dataset })), { done: "yes", classic: "server script", root: "lib", map: "lib", late: "lib", worker: "worker" });
+  assert.equal(await frame.evaluate(() => getComputedStyle(document.querySelector("#styled")).color), "rgb(4, 5, 6)");
+  // A picture that a stylesheet names from the root of the site
+  assert.equal(await frame.evaluate(async () => {
+    const i = new Image(); i.src = /url\("(.+)"\)/.exec(getComputedStyle(document.querySelector("#styled")).backgroundImage)[1]; await i.decode(); return i.naturalWidth;
+  }), 8);
+  assert.equal(await (await (await frame.waitForSelector("iframe")).contentFrame()).textContent("#q"), "?framed=1");
+  const old = (method, path, { type = "", body, headers = {}, stop } = {}) => frame.evaluate(([method, path, type, body, headers, stop]) => new Promise((done) => {
+    const x = new XMLHttpRequest(), seen = [];
+    x.open(method, path); x.responseType = type;
+    for (const [k, v] of Object.entries(headers)) x.setRequestHeader(k, v);
+    x.onreadystatechange = () => seen.push(x.readyState);
+    for (const e of ["load", "error", "abort", "timeout"]) x.addEventListener(e, () => seen.push(e));
+    x.onloadend = () => done({ seen: [...new Set(seen)], status: x.status, type: x.getResponseHeader("content-type"), body: x.response instanceof ArrayBuffer ? x.response.byteLength : x.response, url: x.responseURL });
+    if (stop === "timeout") x.timeout = 200;
+    x.send(body);
+    if (stop === "abort") setTimeout(() => x.abort(), 100);
+  }), [method, path, type, body, headers, stop]);
+  const echo = await old("POST", "/api/echo", { type: "json", body: "hello", headers: { "x-a": "1" } });
+  assert.equal(echo.body.body, "hello"); assert.deepEqual(echo.seen, [2, 3, 4, "load"]); assert.equal(echo.status, 200);
+  assert.equal((await old("GET", "/style.css")).body.trim(), "h1 { color: rgb(1, 2, 3); }");
+  assert.equal((await old("GET", "/pixel.svg", { type: "arraybuffer" })).body, readFileSync(join(dir, "public/pixel.svg")).length);
+  assert.equal((await old("GET", "/nothing")).status, 404);
+  assert.equal((await old("GET", "/old")).body.includes("?moved=1"), true);
+  assert.deepEqual((await old("GET", "/api/events", { stop: "abort" })).seen.at(-1), "abort");
+  assert.deepEqual((await old("GET", "/api/events", { stop: "timeout" })).seen.at(-1), "timeout");
+  // fetch: redirects, stopping, a body that streams, and what an answer says about itself
+  assert.deepEqual(await frame.evaluate(async () => {
+    const moved = await fetch("/old"), stopped = await fetch("/api/endless", { signal: AbortSignal.timeout(100) }).then((r) => r.text()).catch((e) => /^(Abort|Timeout)Error$/.test(e.name));
+    const head = await fetch("/pixel.svg", { method: "HEAD" }), form = new FormData(); form.set("x", "from a form");
+    return [moved.redirected, new URL(moved.url).search, stopped, head.headers.get("content-type"), (await (await fetch("/form", { method: "POST", body: form })).text()).includes("from a form")];
+  }), [true, "?moved=1", true, "image/svg+xml", true]);
+  assert.equal(await frame.evaluate(async () => {
+    const sent = navigator.sendBeacon("/api/notes", '{"text":"beacon"}');
+    for (let i = 0; i < 40; i++) { if ((await (await fetch("/api/notes")).text()).includes("beacon")) return sent; await new Promise((r) => setTimeout(r, 50)); }
+  }), true);
+  // Back and forth, and a page that a script opens
+  await frame.evaluate(() => { location.assign("/page?second=1"); }); await page.waitForURL(`${url}page?second=1`);
+  await page.goBack(); await page.waitForURL(`${url}loads`); await frame.waitForSelector("#file");
+  await page.goForward(); await page.waitForURL(`${url}page?second=1`); await frame.waitForSelector("#q", { state: "attached" });
+  await frame.evaluate(() => { location.reload(); }); await page.waitForTimeout(300); await frame.waitForSelector("#q", { state: "attached" });
+  assert.equal(await frame.textContent("#q"), "?second=1");
+  await ctx.close();
+});
+
+test("tabs with and without a service worker share one server", { skip: direct && "covered by the other run" }, async () => {
+  for (const first of [true, false]) {
+    const ctx = await browser.newContext(), tab = async (worker) => {
+      const page = await ctx.newPage(); ctx.setDefaultTimeout(8000 * slow);
+      if (!worker) await page.addInitScript(refuse);
+      await page.goto(url); await page.waitForSelector(".ready");
+      return { page, frame: await (await page.waitForSelector("iframe")).contentFrame() };
+    };
+    const a = await tab(first), b = await tab(!first);
+    await b.frame.evaluate(() => new Promise((ok) => { window.got = []; const es = new EventSource("/api/events"); es.addEventListener("notes", (e) => got.push(JSON.parse(e.data).text)); es.onopen = ok; }));
+    await api(a.frame, "/api/notes", post({ text: "from a" }));
+    await b.frame.waitForFunction(() => got.includes("from a"));
+    await api(b.frame, "/api/notes", post({ text: "from b" }));
+    assert.match((await api(a.frame, "/api/notes")).text, /from a.*from b/);
+    // The tab that runs the app goes, and the other one takes over.
+    await a.page.close();
+    assert.match((await api(b.frame, "/api/notes")).text, /from a.*from b/);
+    await b.frame.waitForFunction(() => { void fetch("/api/notes", { method: "POST", body: '{"text":"later"}' }); return got.includes("later"); }, null, { polling: 200 });
+    await ctx.close();
+  }
 });
 
 test("downloads: links to the server, answers that are attachments, and blobs", async () => {
@@ -178,7 +261,7 @@ test("linux: resumes, runs programs, shares files, streams", async () => {
 });
 
 test("two tabs share one server, live; the second takes over; data survives; works offline", async () => {
-  const [own, at] = await preview(4712);
+  const [own, at] = await preview(port(2));
   const ctx = await browser.newContext();
   const a = await open(ctx, "", at);
   const b = await open(ctx, "", at);
@@ -198,6 +281,7 @@ test("two tabs share one server, live; the second takes over; data survives; wor
     void fetch("/api/notes", { method: "POST", body: '{"text":"again"}' });
     return window.got.includes("again");
   }, null, { polling: 200 });
+  if (direct) { own.kill(); return ctx.close(); }
   // Everything the site needs is kept once the app has been open for a moment.
   await b.page.evaluate(async () => { for (
     const end = Date.now() + 10000; !(await caches.match("/repo/_fullstatic/offline-ready"));
@@ -275,7 +359,7 @@ test("the app is stopped in the middle of an endless query, and starts with its 
 });
 
 test("a new version replaces the old one and keeps the data", async () => {
-  const [own, at] = await preview(4713, "dist2");
+  const [own, at] = await preview(port(3), "dist2");
   const ctx = await browser.newContext();
   const { page, frame } = await open(ctx, "", at);
   await api(frame, "/api/notes", post({ text: "from v1" }));
@@ -292,7 +376,7 @@ test("a new version replaces the old one and keeps the data", async () => {
   own.kill(); await ctx.close();
 });
 
-test("a new version that takes long to arrive never interrupts, and never waits without a reason", async () => {
+test("a new version that takes long to arrive never interrupts, and never waits without a reason", withWorker, async () => {
   const next = join(mkdtempSync(join(tmpdir(), "fullstatic-next-")), "kitchen");
   cpSync(dir, next, { recursive: true, filter: (f) => !/dist2?$|\.fullstatic$/.test(f) });
   writeFileSync(join(next, "public/style.css"), "h1 { color: rgb(7, 7, 7); }\n");
@@ -304,14 +388,14 @@ test("a new version that takes long to arrive never interrupts, and never waits 
     if (path === "/fullstatic-sw.js") await new Promise((r) => setTimeout(r, delay));
     try { res.writeHead(200, { "content-type": types[path.split(".").pop()] ?? "application/octet-stream" }).end(readFileSync(join(from, path))); }
     catch { res.writeHead(404).end(); }
-  }).listen(4715);
+  }).listen(port(5));
   const marks = [1, 2].map((v) => /__VERSION__ = "(\w+)"/.exec(readFileSync(join(at(v), "fullstatic-sw.js"), "utf8"))[1]);
   assert.notEqual(marks[0], marks[1]);
   const shows = (page, v) => page.waitForFunction((v) => document.querySelector("iframe") && JSON.parse(document.querySelector("#fullstatic").textContent).version === v, marks[v - 1]);
   try {
     for (const touched of [false, true]) {
       version = 1; delay = 0;
-      const ctx = await browser.newContext(), { page, frame } = await open(ctx, "", "http://localhost:4715/repo/");
+      const ctx = await browser.newContext(), { page, frame } = await open(ctx, "", `http://localhost:${port(5)}/repo/`);
       await api(frame, "/api/notes", post({ text: "kept" }));
       // The old version has to be complete: its files are gone from the server from now on.
       await page.evaluate(async () => { while (!(await caches.match("/repo/_fullstatic/offline-ready"))) await new Promise((r) => setTimeout(r, 50)); });
@@ -337,11 +421,11 @@ test("dev: reloads on a change, shows a build error, recovers when it is undone"
   const write = (f, s) => { mkdirSync(join(root, f, ".."), { recursive: true }); writeFileSync(join(root, f), s); };
   const good = 'export default { fetch: () => new Response("api") };';
   write("server.js", good); write("public/index.html", "<!doctype html><p id=v>one</p>");
-  const p = spawn(process.execPath, [cli, "dev", "--dir", root, "--port", "4714"], { stdio: ["ignore", "ignore", "pipe"] });
+  const p = spawn(process.execPath, [cli, "dev", "--dir", root, "--port", String(port(4))], { stdio: ["ignore", "ignore", "pipe"] });
   await new Promise((r) => p.stderr.on("data", (d) => /ready/.test(d) && r()));
   const ctx = await browser.newContext(), page = await ctx.newPage(); ctx.setDefaultTimeout(8000 * slow);
   try {
-    await page.goto("http://localhost:4714/");
+    await page.goto(`http://localhost:${port(4)}/`);
     const shows = (t) => page.waitForFunction(
       (t) => document.querySelector("iframe")?.contentDocument?.querySelector("#v")?.textContent === t
         && !document.documentElement.classList.contains("failed"),
@@ -438,6 +522,7 @@ test("plain hosts: no range requests, index.html for every path", async () => {
   ctx.setDefaultTimeout(8000 * slow);
   const page = await ctx.newPage(), site = `http://localhost:${host.address().port}/`;
   await page.goto(`${site}some/deep/link?x=1`);
+  await page.waitForSelector(".ready");
   const frame = await (await page.waitForSelector("iframe")).contentFrame(); await frame.waitForLoadState();
   assert.equal(page.url(), `${site}some/deep/link?x=1`);
   assert.equal(JSON.parse((await api(frame, "/api/linux")).text).python, "42");

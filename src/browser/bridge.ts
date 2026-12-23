@@ -35,6 +35,8 @@ if (base !== "/" || profile) {
       return native.call(this, s, t, u == null ? u : fix(u) ?? u);
     };
   }
+  // The browser asks the service worker about a worker's script only if the address is inside the site.
+  globalThis.Worker = new Proxy(Worker, { construct: (Native, [u, ...more]) => new Native(fix(u) ?? u, ...more) });
   // Frames too, whether the page's HTML has them or a script makes them.
   const src = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "src")!;
   Object.defineProperty(HTMLIFrameElement.prototype, "src", { ...src, set(v) { src.set!.call(this, fix(v) ?? v); } });

@@ -17,6 +17,8 @@ A service worker catches every request the pages make. Static files come from it
 
 The page you see is a frame inside a small shell. The shell stays while you navigate, so the server keeps running from page to page, and it keeps the address bar in step.
 
+Some browsers refuse service workers, for example those built into other programs. There, a script in each page answers its requests instead: `fetch`, `XMLHttpRequest`, links, forms, pictures and workers go to the same server. A few things need the service worker, and [the limits](security-and-limits.md#browsers) list them.
+
 Pages cannot read cookies set by the server, and browsers do not let a service worker set them. So the app has a cookie jar of its own. Every cookie behaves as if it were `HttpOnly`.
 
 ## Two engines
@@ -40,7 +42,7 @@ The snapshot, the kernel and the base system load in the background after your p
 
 ## Several tabs
 
-One server per site, however many tabs are open. The first tab runs it, holding a lock, and the others reach it through the service worker. When that tab closes, another takes over from what is on disk. Live event streams reconnect by themselves.
+One server per site, however many tabs are open. The first tab runs it, holding a lock, and the others reach it through the service worker, or through a broadcast channel where there is none. When that tab closes, another takes over from what is on disk. Live event streams reconnect by themselves.
 
 ## Offline
 

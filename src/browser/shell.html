@@ -12,21 +12,14 @@
 for (const f of ["sqlite3.wasm.gz", "worker.js"]) fetch("_fullstatic/" + f + "?v=%VERSION%").then((r) => r.arrayBuffer()).catch(() => {});
 </script>
 <script type="application/json" id="fullstatic">%MANIFEST%</script>
+%SCREEN%
 <style>
-  :root { color-scheme: light dark; --bg: %BACKGROUND%; }
-  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
   iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; }
   .ready iframe { opacity: 1; }
-  #status { position: fixed; inset: 0; display: grid; place-content: center; gap: 16px; padding: 24px; font: 16px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; color: light-dark(#5f5f64, #a3a3a7); }
   .ready:not(.failed) #status { display: none; }
-  .failed #status { background: #0e0e0f; color: #f1f1f2; z-index: 5; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: start; padding: 8vmin; }
-  #status > * { min-width: 0; } #status strong { font-size: clamp(28px, 5vw, 52px); font-weight: 500; line-height: 1.05; letter-spacing: -.035em; max-width: 14em; }
-  #status pre { margin: 0; max-width: min(84vw, 900px); max-height: 50vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: #222224; padding: 16px 20px; font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace; }
-  #status button { font: inherit; font-weight: 500; color: #0e0e0f; background: #f4f4f5; border: 0; padding: 12px 20px; cursor: pointer; }
   #inspect { position: fixed; right: 16px; bottom: 16px; z-index: 3; width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: #161617; color: #f1f1f2; cursor: pointer; }
   #inspect[hidden] { display: none; } #inspect:hover { background: #333336; }
   #inspect:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-  #status button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 </style>
 </head>
 <body>
@@ -38,7 +31,8 @@ async function find() {
   // The page that this writes keeps the count.
   const n = window.tries = (window.tries || 0) + 1, parts = location.pathname.split("/").slice(1, -1);
   if (n > 3) {
-    const title = document.body.textContent = "Some files of this site are missing.", detail = "If a new version was just published, try again in a minute.";
+    const title = "Some files of this site are missing.", detail = "If a new version was just published, try again in a minute.";
+    say(title, detail, () => location.reload());
     if (parent !== window) parent.postMessage({ fullstatic: "state", state: "failed", base: location.pathname.replace(/[^/]*$/, ""), title, detail }, location.origin);
     return;
   }

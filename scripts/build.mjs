@@ -1,5 +1,5 @@
 // Builds fullstatic itself into dist/.
-import { build } from "esbuild";
+import { build, transformSync } from "esbuild";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -65,7 +65,7 @@ await Promise.all([
     {
       ...common,
       format: "iife",
-      entryPoints: { sw: "src/browser/sw.ts", bridge: "src/browser/bridge.ts" },
+      entryPoints: { sw: "src/browser/sw.ts", bridge: "src/browser/bridge.ts", direct: "src/browser/direct.ts" },
       outdir: "dist/browser",
       platform: "browser",
       minify: true,
@@ -88,13 +88,14 @@ await Promise.all([
   ),
 ]);
 // Every visitor loads the shell first, so it goes out without comments and indentation.
-for (const f of ["shell.html", "404.html"])
+for (const f of ["shell.html", "screen.html", "404.html", "frame.html"])
   writeFileSync(
     `dist/browser/${f}`,
     readFileSync(
       `src/browser/${f}`,
       "utf8"
-    ).replace(/\/\*.*?\*\//gs, "").replace(/^\s*\/\/.*$/gm, "").replace(/^\s+/gm, "").replace(
+    ).replace(/(?<=<script>\n).*?(?=<\/script>)/gs, (js) => transformSync(js, { minify: true, target: "es2022" }).code)
+      .replace(/\/\*.*?\*\//gs, "").replace(/^\s*\/\/.*$/gm, "").replace(/^\s+/gm, "").replace(
       /([{;:,]) (?=[^\n]*\}$)/gm,
       "$1"
     )

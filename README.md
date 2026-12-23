@@ -144,7 +144,7 @@ We have tested both agents with a stand-in for the AI model, not yet with a real
 | In the tab | What it is |
 | --- | --- |
 | Your page | Ordinary HTML, CSS and TypeScript. It calls `fetch("/api/…")` as always. |
-| Your server | A service worker hands each request to `server.js`, which runs in a worker at full speed. |
+| Your server | Each request goes to `server.js`, which runs in a worker of the browser at full speed. |
 | Your database | SQLite, compiled to WebAssembly, in a file on the visitor's disk. |
 | Your Linux | A Linux 7.3 kernel, compiled to WebAssembly, with Alpine's packages. It shares `/data` with the server. |
 
