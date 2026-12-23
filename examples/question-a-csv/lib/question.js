@@ -100,7 +100,7 @@ function explain(error) {
   if (error instanceof QueryError) return error;
   const message = String(error?.message ?? error).replace(/^SQL: /, "").replace(/\n {2}in: [\s\S]*$/, "");
   const tables = sql`select name, columns from app_tables`;
-  const columns = tables.flatMap((t) => JSON.parse(t.columns).map((c) => c.name));
+  const columns = tables.flatMap((t) => JSON.parse(t.columns).map((c) => ({ name: c.name, table: t.name })));
   const guess = (word, names) => {
     const name = closest(word, names);
     return name ? ` Did you mean ${name}?` : "";
@@ -115,11 +115,13 @@ function explain(error) {
     const word = m[1].split(".").pop();
     const quoted = /^"(.*?)"( - should|$)/.exec(m[1])?.[1];
     if (quoted !== undefined) return new QueryError(`There is no column "${quoted}". Text stands in single quotes: '${quoted}'.`);
-    return new QueryError(`There is no column ${m[1]}.${guess(word, [...new Set(columns)])}`);
+    const elsewhere = columns.filter((c) => c.name.toLowerCase() === word.toLowerCase()).map((c) => c.table);
+    if (elsewhere.length) return new QueryError(`There is no column ${m[1]} in this query. It is in ${elsewhere.join(" and in ")}.`);
+    return new QueryError(`There is no column ${m[1]}.${guess(word, [...new Set(columns.map((c) => c.name))])}`);
   }
   if ((m = /^near "(.+)": syntax error$/.exec(message))) {
     const word = m[1].toLowerCase();
-    if (RESERVED.has(word) && columns.some((c) => c.toLowerCase() === word))
+    if (RESERVED.has(word) && columns.some((c) => c.name.toLowerCase() === word))
       return new QueryError(`Syntax error near ${m[1]}. The column with that name needs double quotes: "${m[1]}".`);
     return new QueryError(`Syntax error near ${m[1]}.`);
   }

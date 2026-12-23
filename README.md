@@ -64,7 +64,7 @@ The starter app publishes itself to GitHub Pages when you push. fullstatic is no
 
 Agents can write a thousand apps, and somebody has to host them. These need only a file host: each app is a folder that brings its own server, database and Linux. There is no cloud account to set up and no key to hand to the agent, and Linux commands run in the app's own machine, apart from your computer.
 
-**[This app](https://iandraves.github.io/fullstatic/csv/)** answers SQL about your CSV files, which never leave your computer. Claude wrote it from one paragraph, in 17 minutes. Nobody has edited it: [the prompt and the code](examples/question-a-csv).
+**[This app](https://iandraves.github.io/fullstatic/csv/)** answers SQL about your CSV files, which never leave your computer. Claude wrote it from one paragraph, in 17 minutes: [the prompt, the code and what has changed since](examples/question-a-csv).
 
 ## What it saves
 

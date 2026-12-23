@@ -1,6 +1,7 @@
 import { inBrowser, listen, restartServer } from "fullstatic/client";
 import { choices, columnKinds, draw, recall, store } from "./chart.js";
 import { count, numberFormat, plural } from "./format.js";
+import { look, pieces } from "./sql.js";
 
 const $ = (id) => document.getElementById(id);
 const nameBox = $("name"), sqlBox = $("sql"), answerBox = $("answer");
@@ -83,12 +84,26 @@ function queryItem(query, title, content) {
 const savedItem = (query) => queryItem(query, `“${query.name}”`, query.name);
 const recentItem = (query) => queryItem(query, "this recent query", element("code", {}, oneLine(query.sql)));
 
+/** The spread of a column's values, as small bars. */
+function picture(bars = []) {
+  const box = element("i", { className: "shape", ariaHidden: "true" });
+  for (const height of bars) {
+    const bar = element("i");
+    bar.style.height = `${Math.max(height ? 12 : 0, height * 100)}%`;
+    box.append(bar);
+  }
+  return box;
+}
+
 const closed = new Map(); // tables that were opened or closed by hand
 function tableItem(table, position) {
   const columns = table.columns.map((c) => {
-    const insert = element("button", { type: "button", title: c.label === c.name ? "Write it into the query" : `“${c.label}” in the file`, data: { key: `c${table.name}.${c.name}` } }, element("code", {}, c.name));
-    insert.onclick = () => write(c.quoted ? `"${c.name}"` : c.name);
-    return element("li", {}, insert, element("span", {}, c.type));
+    const named = c.label === c.name ? "" : `“${c.label}” in the file. `;
+    const show = element("button", { type: "button", draggable: true, title: `${named}Click to see what is in it, or drag it into the query.`, data: { key: `c${table.name}.${c.name}` } },
+      element("code", {}, c.name), picture(c.shape?.bars), element("span", {}, c.type));
+    show.onclick = () => openQuery({ id: null, name: null, ...look(table.name, c) });
+    show.ondragstart = (e) => e.dataTransfer.setData("text/plain", c.quoted ? `"${c.name}"` : c.name);
+    return element("li", {}, show);
   });
   const show = element("button", { type: "button", data: { key: `s${table.name}` } }, "Show rows");
   show.onclick = () => showTable(table.name);
@@ -117,18 +132,9 @@ function mark() {
   save.disabled = !text || (!!saved && !other && saved.sql === text);
 }
 
-/** The box is as high as the query, up to a point. */
-function grow() {
-  sqlBox.style.height = "auto";
-  sqlBox.style.height = `${Math.min(sqlBox.scrollHeight + 2, 340)}px`;
-}
-
-/** Writes text where the cursor is. */
-function write(text) {
-  const before = sqlBox.value.slice(0, sqlBox.selectionStart);
-  sqlBox.focus();
-  sqlBox.setRangeText(/[\w)"]$/.test(before) ? ` ${text}` : text, sqlBox.selectionStart, sqlBox.selectionEnd, "end");
-  sqlBox.dispatchEvent(new Event("input"));
+/** Colours the query. The coloured text lies under the box, and makes it as high as the query. */
+function paint() {
+  $("paint").replaceChildren(...pieces(sqlBox.value).map(([kind, text]) => (kind ? element("span", { className: kind }, text) : text)), "\n");
 }
 
 // --- Queries
@@ -141,11 +147,11 @@ async function keepDraft() {
 
 function fill(query) {
   open = { id: query.name ? query.id : null, name: query.name ?? "", sql: query.sql };
-  nameBox.value = open.name;
+  nameBox.value = open.name || query.title || "";
   sqlBox.value = open.sql;
   fail("");
   arrange();
-  grow();
+  paint();
 }
 
 async function openQuery(query) {
@@ -173,7 +179,7 @@ async function run(query) {
     used = row;
     answer = { ...result, sql: text };
     if (open.id === null) open.sql = text;
-    chart = recall(answer, row.chart);
+    chart = recall(answer, row.chart ?? query?.chart);
     show();
     refresh().catch(report);
   } catch (e) {
@@ -266,6 +272,8 @@ function show() {
 
 function showChart() {
   $("chart").hidden = !chart;
+  // A narrow table stands beside its chart, where there is room.
+  answerBox.classList.toggle("beside", !!chart && chart.kind !== "none" && answer.columns.length <= 3);
   if (!chart) return;
   const options = choices(answer);
   const menu = (select, entries, value) => {
@@ -278,12 +286,13 @@ function showChart() {
   redraw();
 }
 
-let drawnAt = 0;
+let drawnAt = "";
+const size = () => `${$("plot").clientWidth} ${$("plot").clientHeight}`;
 function redraw() {
-  drawnAt = $("plot").clientWidth;
   $("chart-note").textContent = draw($("plot"), answer, chart, (value, place = "") => {
     $("readout").replaceChildren(...(value ? [element("b", {}, value), ` ${place}`] : []));
   });
+  drawnAt = size();
 }
 
 for (const id of ["kind", "x", "y"]) $(id).onchange = async () => {
@@ -294,7 +303,7 @@ for (const id of ["kind", "x", "y"]) $(id).onchange = async () => {
   await api("PATCH", `queries/${used.id}`, { chart: store(answer, chart) }).then(refresh).catch(report);
 };
 new ResizeObserver(() => {
-  if (chart && answer && $("plot").clientWidth !== drawnAt) redraw();
+  if (chart && answer && size() !== drawnAt) redraw();
 }).observe($("plot"));
 
 $("download").onclick = async () => {
@@ -403,7 +412,7 @@ addEventListener("keydown", (e) => {
   run();
 });
 sqlBox.oninput = () => {
-  grow();
+  paint();
   mark();
 };
 nameBox.oninput = mark;

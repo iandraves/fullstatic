@@ -1,6 +1,6 @@
 # Question a CSV
 
-An app that an agent wrote from one paragraph. **Nobody has edited it.** [Try it](https://iandraves.github.io/fullstatic/csv/).
+An app that an agent wrote from one paragraph. [Try it](https://iandraves.github.io/fullstatic/csv/).
 
 Claude Opus 5.6 got this prompt, with fullstatic 0.1.2:
 
@@ -8,7 +8,9 @@ Claude Opus 5.6 got this prompt, with fullstatic 0.1.2:
 
 It also got rules for the test: work in one directory, look up fullstatic only in the app itself, install nothing else, publish nothing, and report at the end. It was done after 17 minutes, with 23 tests of its own.
 
-The files that every new app starts with, such as `AGENTS.md` and `package.json`, are left out here. Everything else is as the agent left it. Its report also named a bug in fullstatic, which 0.1.3 fixes.
+The files that every new app starts with, such as `AGENTS.md` and `package.json`, are left out here. Its report also named a bug in fullstatic, which 0.1.3 fixes.
+
+The app was changed once since then: a new look, colours in the SQL, and a click on a column now shows what is in it. Before, the click wrote the column's name into the query. [This is the app as the agent left it](https://github.com/iandraves/fullstatic/tree/fdf38b5/examples/question-a-csv).
 
 ```sh
 npm run dev examples/question-a-csv       # in this repository, after npm ci && npm run build

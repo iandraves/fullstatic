@@ -194,6 +194,22 @@ test("a browser that refuses service workers runs all of it", long, async () => 
   await context.close();
 });
 
+test("the CSV app shows what is in each column, and never breaks a query", long, async () => {
+  const { page } = await open();
+  await page.goto(`${url}csv/`);
+  const app = page.frameLocator("iframe"), columns = app.locator(".columns button");
+  await app.locator("tbody tr").first().waitFor();
+  for (const [i, title] of ["month", "payee", "category", "account", "amount"].entries()) {
+    await columns.nth(i).click();
+    await app.locator("#status", { hasText: /^\d+ rows/ }).waitFor();
+    await app.locator("thead th", { hasText: title }).first().waitFor();
+    assert.equal(await app.locator("#name").inputValue(), `Rows by ${title}`);
+    assert.equal(await app.locator("#error").textContent(), "");
+    assert.ok(await app.locator("#plot :is(.line, .bar)").count());
+  }
+  await page.context().close();
+});
+
 test("an app that does not load says so, and Deploy can be pressed again", long, async () => {
   const { page } = await open();
   await page.route("**/demo/**", (r) => r.abort());

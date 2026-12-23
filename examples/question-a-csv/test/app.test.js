@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createApp } from "fullstatic/test";
+import { look } from "../public/sql.js";
 
 async function start(t) {
   const app = await createApp();
@@ -96,6 +97,7 @@ test("errors say what to do", async (t) => {
   await drop("x.csv", "group,n\na,1\n");
   const error = async (sql) => (await ask(sql)).error;
   assert.equal(await error("select amonut from expenses"), "There is no column amonut. Did you mean amount?");
+  assert.equal(await error("select n from expenses"), "There is no column n in this query. It is in x.");
   assert.equal(await error("select * from expense"), "There is no table expense. Did you mean expenses?");
   assert.match(await error("select group from x"), /double quotes: "group"/);
   assert.match(await error('select * from expenses where payee = "Ferry"'), /single quotes: 'Ferry'/);
@@ -161,4 +163,23 @@ test("the page may only talk to itself", async (t) => {
   const page = await (await app.fetch("/")).text();
   assert.match(page, /Content-Security-Policy" content="default-src 'none'; .*connect-src 'self'/);
   assert.doesNotMatch(page, /https?:\/\//);
+});
+
+test("every column shows what is in it, whatever it is called", async (t) => {
+  const { drop, ask, call } = await start(t);
+  const file = "id,order,rows,price,when,date,month,note\n1,a,3,0.10,2019-01-02,2025-01-01,2024-01-01,x\n2,b,3,0.25,2020-05-06,2025-01-02,2025-02-01,\n3,a,9,-0.55,2025-11-12,2025-01-09,2025-03-01,x\n";
+  const { columns } = await drop("odd.csv", file), rows = {};
+  const example = (await call("GET", "state")).tables.find((x) => x.example).columns;
+  for (const c of [...columns, ...example]) {
+    const { sql, chart } = look(columns.includes(c) ? "odd" : "expenses", c), a = await ask(sql);
+    assert.equal(a.status, 200, `${c.name}: ${a.error}\n${sql}`);
+    assert.ok(a.columns.includes(chart.x) && a.columns.includes(chart.y), c.name);
+    if (columns.includes(c)) rows[c.name] = a.rows;
+  }
+  assert.deepEqual(rows.order, [["a", 2], ["b", 1]]);
+  assert.deepEqual(rows.price, [[-0.6, 1], [0.1, 1], [0.2, 1]]);
+  assert.deepEqual(rows.when, [["2019", 1], ["2020", 1], ["2025", 1]]);
+  assert.deepEqual(rows.date, [["2025-01-01", 1], ["2025-01-02", 1], ["2025-01-09", 1]]);
+  assert.deepEqual(rows.month.map((r) => r[0]), ["2024-01", "2025-02", "2025-03"]);
+  assert.deepEqual(rows.note, [["x", 2]]);
 });

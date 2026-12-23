@@ -1,6 +1,7 @@
 import { files, publish, sql, subscribe } from "fullstatic/server";
 import { FileError, readCSV, SEPARATOR_NAMES, tableName } from "./lib/csv.js";
 import { ask, download, QueryError } from "./lib/question.js";
+import { shape } from "./lib/shape.js";
 
 const MAX_BYTES = 100 * 1024 * 1024;
 const RECENT = 30; // queries that are kept without a name
@@ -115,6 +116,7 @@ function state() {
 function addTable(file, bytes, example = false) {
   const { separator, columns, rows, notes } = readCSV(bytes);
   if (separator !== ",") notes.unshift(`Cells are separated by a ${SEPARATOR_NAMES[separator] ?? separator}.`);
+  columns.forEach((c, i) => (c.shape = shape(c.type, rows.map((r) => r[i]))));
   const name = tableName(file), table = quoted(name);
   const TYPES = { integer: "integer", number: "real", date: "text", text: "text" };
   const cells = `(${columns.map(() => "?").join(", ")})`;

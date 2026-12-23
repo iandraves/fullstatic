@@ -197,12 +197,12 @@ function drawPlane(plot, all, points, kind, xKind, format, readout) {
   if (!marks.length) return lost;
   marks.sort((a, b) => a.at - b.at);
 
-  const width = Math.max(240, plot.clientWidth), height = 260;
+  const width = Math.max(240, plot.clientWidth), height = Math.max(220, plot.clientHeight || 260);
   let low = Math.min(...marks.map((p) => p.y)), high = Math.max(...marks.map((p) => p.y));
   // Start at zero, unless that would press the line flat.
-  if (low > 0 && low < high * 0.6) low = 0;
-  if (high < 0 && high > low * 0.6) high = 0;
-  const ys = numberTicks(low, high, 4, marks.every((p) => Number.isInteger(p.y))), yText = axisNumber(ys);
+  if (low > 0 && low < high * 0.75) low = 0;
+  if (high < 0 && high > low * 0.75) high = 0;
+  const ys = numberTicks(low, high, Math.max(4, Math.round(height / 72)), marks.every((p) => Number.isInteger(p.y))), yText = axisNumber(ys);
   const last = marks.at(-1), end = kind === "line" ? format(last.y) : "";
   const area = {
     left: Math.max(...ys.map((v) => yText(v).length)) * 7 + 14,
@@ -244,6 +244,13 @@ function drawPlane(plot, all, points, kind, xKind, format, readout) {
     // A row without a number is a gap in the line.
     const gaps = all.filter((p) => typeof p.y !== "number").map(place).filter(Number.isFinite).sort((a, b) => a - b);
     const starts = marks.map((p, i) => i === 0 || gaps.some((g) => g > marks[i - 1].at && g < p.at));
+    // From zero up, the area under the line means something.
+    if (ys[0] === 0) {
+      const runs = [];
+      marks.forEach((p, i) => (starts[i] ? runs.push([p]) : runs.at(-1).push(p)));
+      const d = runs.map((run) => `M${px(run[0].at).toFixed(1)} ${area.bottom}${run.map((p) => `L${px(p.at).toFixed(1)} ${py(p.y).toFixed(1)}`).join("")}L${px(run.at(-1).at).toFixed(1)} ${area.bottom}Z`);
+      chart.append(svg("path", { class: "area", d: d.join("") }));
+    }
     chart.append(svg("path", { class: "line", d: marks.map((p, i) => `${starts[i] ? "M" : "L"}${px(p.at).toFixed(1)} ${py(p.y).toFixed(1)}`).join("") }));
     // Dots while there is room for them. A value between two gaps has no line, so it always has one.
     marks.forEach((p, i) => {

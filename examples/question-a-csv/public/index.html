@@ -39,7 +39,7 @@
         <input id="name" aria-label="Name of this query" placeholder="Untitled query" maxlength="200">
         <button id="save">Save</button>
       </div>
-      <textarea id="sql" aria-label="SQL" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+      <div class="editor"><pre id="paint" aria-hidden="true"></pre><textarea id="sql" aria-label="SQL" rows="1" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea></div>
       <p id="error" role="alert"></p>
       <div class="actions">
         <button id="run" type="button" class="primary">Run <kbd id="keys">Ctrl ↵</kbd></button>
