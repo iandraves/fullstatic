@@ -94,38 +94,49 @@ function loadMachine(assets: string, manifest: Manifest): MachineLoader {
     ) : e;
   });
   async function resume({ mounts, commands, received }: Parameters<MachineLoader>[0]): ReturnType<MachineLoader> {
-    const v = `?v=${manifest.runtime ?? manifest.version}`, image = manifest.linux!;
-    const get = async (name: string) => {
-      const r = await fetch(`${assets}${name}${v}`);
-      if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
-      return new Response(r.body!.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(c, out) {
-        received(c.length);
-        out.enqueue(c);
-      } })));
+    const image = manifest.linux!, { kernel, disk, parts } = image.files!;
+    /** Download a file, and do something with it as it arrives. When that fails, for example because the connection breaks, start over. */
+    const get = async <T>(name: string, use: (r: Response) => Promise<T>): Promise<T> => {
+      for (let wait = 300; ; wait *= 4) {
+        let got = 0, silence: ReturnType<typeof setTimeout>;
+        const stop = new AbortController(), alive = () => { clearTimeout(silence); silence = setTimeout(() => stop.abort(new Error(`${name}: the connection is silent`)), 30_000); };
+        alive();
+        try {
+          const r = await fetch(assets + name, { cache: wait > 300 ? "reload" : "default", signal: stop.signal });
+          if (r.status === 404) throw new FullstaticError("A part of this app's Linux is not on the server.", "If a new version was just published, reload the page.");
+          if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+          return await use(new Response(r.body!.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(c, out) {
+            alive();
+            received(c.length);
+            got += c.length;
+            out.enqueue(c);
+          } }))));
+        } catch (e) {
+          if (wait > 5000 || e instanceof RangeError || !navigator.onLine) throw e;
+          received(-got);
+          await new Promise((r) => setTimeout(r, wait));
+        } finally { clearTimeout(silence!); }
+      }
     };
-    // The base system is read in pieces. A host that ignores Range has sent all of it already: read the pieces from that.
-    const disk = async () => {
-      const url = `${assets}alpine.erofs${v}`, r = await fetch(url, { headers: { range: "bytes=0-0" } });
-      if (r.status === 206) { await r.arrayBuffer(); return url; }
-      if (!r.ok) throw new Error(`alpine.erofs: HTTP ${r.status}`);
-      return URL.createObjectURL(await r.blob());
-    };
+    const base = (r: Response) => r.arrayBuffer().then(async (b) => {
+      const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      if (sha !== image.baseSha256) throw new Error(`${disk} is damaged`);
+      return URL.createObjectURL(new Blob([b]));
+    });
     // The parts arrive side by side, and each is unpacked straight to its place.
     const saved = async () => {
       const all = new Uint8Array(image.size);
-      await Promise.all(Array.from({ length: Math.ceil(image.size / PART) }, async (_, i) => {
+      await Promise.all(parts.map((name, i) => get(name, async (r) => {
         let at = i * PART;
-        for await (const c of gunzip(await get(`linux.${i}.gz`)) as any) { all.set(c, at); at += c.length; }
-      }));
+        for await (const c of gunzip(r) as any) { all.set(c, at); at += c.length; }
+      })));
       return all;
     };
     const [{ createKernel, decodeSnapshot, checkSupport }, module, snapshot, diskUrl] = await Promise.all([
       import("unkernel/web"),
-      get("unkernel.wasm.gz").then(
-        (r) => WebAssembly.compileStreaming(new Response(gunzip(r) as any, { headers: { "content-type": "application/wasm" } }))
-      ),
+      get(kernel, (r) => WebAssembly.compileStreaming(new Response(gunzip(r) as any, { headers: { "content-type": "application/wasm" } }))),
       saved(),
-      disk(),
+      get(disk, base),
     ]);
     const support = await checkSupport();
     if (!support.ok)

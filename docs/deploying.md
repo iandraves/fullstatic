@@ -12,13 +12,15 @@ By hand, publish the contents of `dist/`, including the files whose names start 
 
 Upload `dist/`. No file in it is larger than 25 MB: a larger Linux image is split into parts, so it fits the limits of hosts such as GitHub Pages and Cloudflare Pages. If the host asks, there is no single-page fallback to set up: `404.html` handles deep links, as it does on GitHub Pages. Hosts that send unknown paths to `index.html` work as well, and so do simple ones that do not support range requests, such as `python3 -m http.server`.
 
-Caching: do not let a CDN keep `fullstatic-sw.js`, `index.html` or `404.html` for long, because they are how visitors find a new version. The files in `_fullstatic/` are requested with their version in the address, so they can be cached with any setting that respects query strings.
+Caching: do not let a CDN keep `fullstatic-sw.js`, `index.html` or `404.html` for long, because they are how visitors find a new version. The files in `_fullstatic/` have their version in the address, so they can be cached for as long as you like.
 
-Content security policies must allow WebAssembly and workers: `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:`.
+Content security policies must allow WebAssembly and workers: `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob:`.
 
 ## New versions
 
 Publish the new files. Visitors who open the site get the new version at once. A page that is already in use is never interrupted: it changes on the next visit or reload. Their data stays, and new [migrations](server.md#sql) run on it. A visitor who comes back after a year goes through all the migrations they missed.
+
+Only what has changed is downloaded. Linux is saved anew when it is built, so keep `.fullstatic/cache` between builds, as the starter app's workflow does. Then a change to your app does not make anyone download Linux again.
 
 ## Your own server
 

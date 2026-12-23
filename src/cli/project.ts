@@ -4,7 +4,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build as esbuild, type Plugin } from "esbuild";
-import { FullstaticError, type Manifest } from "../core/types.ts";
+import { FullstaticError, type LinuxImage, type Manifest } from "../core/types.ts";
 import { typeOf } from "../core/mime.ts";
 import { parseLinuxfile } from "./linuxfile.ts";
 import { buildImage, walk, type BuiltImage, type Progress } from "./image.ts";
@@ -182,6 +182,8 @@ export async function loadProject(dir: string, opts: {
   return { root, config, manifest, cache, files, serverCode, image };
 }
 
+/** What the service worker compares a download with. */
+const hash = (file: string) => createHash("sha256").update(readFileSync(file)).digest("base64url").slice(0, 8);
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Write a project as a directory of static files that any web host can serve. */
@@ -206,29 +208,36 @@ export function writeSite(p: Project, out: string, opts: { dev?: boolean } = {})
     typeof s === "string" ? copyFileSync(s, to) : writeFileSync(to, s);
   }
   if (p.serverCode !== undefined) writeFileSync(join(runtimeDir, "server.js"), p.serverCode);
+  let machine: LinuxImage["files"];
   if (p.image) {
     // The kernel and the programs in the image are GPL and other licenses, which ask to travel with them.
     writeFileSync(
       join(runtimeDir, "LICENSES.txt"),
       readFileSync(join(src, "LICENSES.txt"), "utf8") + readFileSync(join(src, "LICENSES-linux.txt"), "utf8")
     );
-    p.image.parts.forEach((f, i) => copyFileSync(f, join(runtimeDir, `linux.${i}.gz`)));
-    copyFileSync(p.image.base, join(runtimeDir, "alpine.erofs"));
     const gz = join(
       p.cache,
       `kernel-${createHash("sha256").update(readFileSync(join(dirname(fileURLToPath(`file://${p.image.kernel}`)), "../package.json"))).digest("hex").slice(0, 12)}.gz`
     );
     if (!existsSync(gz)) writeFileSync(gz, gzipSync(readFileSync(fileURLToPath(`file://${p.image.kernel}`)), { level: 9 }));
-    copyFileSync(gz, join(runtimeDir, "unkernel.wasm.gz"));
+    const put = (from: string, name: string, type: string) => {
+      const to = `${name}.${hash(from)}.${type}`;
+      copyFileSync(from, join(runtimeDir, to));
+      return to;
+    };
+    machine = {
+      kernel: put(gz, "unkernel", "wasm.gz"),
+      disk: put(p.image.base, "alpine", "erofs"),
+      parts: p.image.parts.map((f, i) => put(f, `linux.${i}`, "gz")),
+    };
   }
+  const size = (files: string[]) => files.reduce((n, f) => n + statSync(f).size, 0);
+  const linux = machine ? size([machine.kernel, machine.disk, ...machine.parts].map((f) => join(runtimeDir, f))) : 0;
   // The page only needs to know whether there are static files; the service worker has the list.
   const page = {
     ...manifest,
     assets: Object.fromEntries(Object.entries(manifest.assets).slice(0, 1)),
-    linux: manifest.linux && {
-      ...manifest.linux,
-      download: [...p.image!.parts, join(runtimeDir, "unkernel.wasm.gz")].reduce((n, f) => n + statSync(f).size, 0),
-    },
+    linux: manifest.linux && { ...manifest.linux, download: linux, files: machine },
     dev: opts.dev || undefined,
     inspector: manifest.inspector || !!opts.dev,
   };
@@ -250,11 +259,10 @@ export function writeSite(p: Project, out: string, opts: { dev?: boolean } = {})
   writeFileSync(join(runtimeDir, "shell.html"), shell);
   writeFileSync(join(out, "404.html"), fill("404.html"));
   writeFileSync(join(out, ".nojekyll"), "");
-  const all = walk(runtimeDir).map((f) => `_fullstatic/${relative(runtimeDir, f).split("\\").join("/")}`);
+  const all = Object.fromEntries(walk(runtimeDir).map((f) => [`_fullstatic/${relative(runtimeDir, f).split("\\").join("/")}`, hash(f)]));
   writeFileSync(
     join(out, "fullstatic-sw.js"),
     `const __ASSETS__ = ${JSON.stringify(manifest.assets)}, __VERSION__ = ${JSON.stringify(manifest.version)}, __PRECACHE__ = ${JSON.stringify(all)};\n${readFileSync(join(src, "sw.js"), "utf8")}`
   );
-  const size = (files: string[]) => files.reduce((n, f) => n + statSync(f).size, 0);
-  return { bytes: size(walk(out)), linux: size(walk(runtimeDir).filter((f) => /[\\/](linux\.\d+\.gz|alpine\.erofs|unkernel\.wasm\.gz)$/.test(f))) };
+  return { bytes: size(walk(out)), linux };
 }

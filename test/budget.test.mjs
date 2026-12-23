@@ -22,7 +22,7 @@ test("download budgets", () => {
     ) / 1000;
     const _ = (f) => `_fullstatic/${f}`;
     const budgets = {
-      "until the page shows": [wire("index.html", "fullstatic-sw.js", _("page.js"), _("bridge.js")), 11],
+      "until the page shows": [wire("index.html", "fullstatic-sw.js", _("page.js"), _("bridge.js")), 12.5],
       "until the server answers": [
         wire(
           "index.html",
@@ -35,7 +35,7 @@ test("download budgets", () => {
         ),
         520,
       ],
-      "Linux": [wire(_("unkernel.wasm.gz"), ...readdirSync(at("_fullstatic")).filter((f) => /^linux[-.]/.test(f)).map(_)) , 9600],
+      "Linux": [wire(...readdirSync(at("_fullstatic")).filter((f) => /^(linux[-.]|unkernel)/.test(f)).map(_)) , 9600],
     };
     for (const [what, [kb, max]] of Object.entries(budgets))
       assert.ok(kb <= max, `${what}: ${Math.round(kb)} KB, budget ${max} KB`);

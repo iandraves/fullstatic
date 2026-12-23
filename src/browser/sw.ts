@@ -4,15 +4,30 @@ import { AHEAD, FRAME_PARAM, PROFILE_PARAM, siteFiles, siteIndex, sitesCache, ty
 /** Filled in by the CLI. The text changes with every build, which is what makes browsers update the worker. */
 declare const __ASSETS__: Record<string, { type: string; size: number }>;
 declare const __VERSION__: string;
-declare const __PRECACHE__: string[];
+/** Every file under _fullstatic/, and the start of its SHA-256. */
+declare const __PRECACHE__: Record<string, string>;
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 const BASE = new URL("./", sw.location.href).pathname;
 const PREFIX = `fullstatic ${BASE} `;
 const CACHE = PREFIX + __VERSION__;
+const older = async () => (await caches.keys()).filter((k) => k.startsWith(PREFIX) && k !== CACHE);
+/** The large files of Linux have a hash of their content in the name. The others get the version into the query, which makes the URL new for each build. */
+const NAMED = /^_fullstatic\/[^/]+\.[\w-]{8}\.(gz|wasm\.gz|erofs)$/;
+const address = (path: string) => `${BASE}${path}${NAMED.test(path) ? "" : `?v=${__VERSION__}`}`;
+
+/** The first 8 characters in base64url, as the CLI writes them */
+const sha = async (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", b), 0, 6))).replaceAll("+", "-").replaceAll("/", "_");
 
 sw.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith(PREFIX) && k !== CACHE) await caches.delete(k);
+  // Of older versions, keep what this one has too: the kernel, for example. precache() takes it over.
+  for (const name of await older()) {
+    const cache = await caches.open(name);
+    for (const { url } of await cache.keys()) {
+      const path = new URL(url).pathname.slice(BASE.length);
+      if (!NAMED.test(path) || !Object.hasOwn(__PRECACHE__, path)) await cache.delete(url);
+    }
+  }
   await sw.clients.claim();
 })()));
 
@@ -226,15 +241,17 @@ class Site {
       const r = await caches.match(sw.location.origin + this.deployed.files + name, { cacheName: sitesCache(BASE) });
       return r ? part(req, r, type) : new Response("Not found", { status: 404 });
     }
-    const pathname = `${BASE}_fullstatic/${name}`, cached = await (await caches.open(CACHE)).match(pathname);
+    const path = `_fullstatic/${name}`, cached = await kept(path);
     if (cached) return part(req, cached, type);
     const range = req.headers.get("range");
-    const r = await fetch(`${pathname}?v=${__VERSION__}`, { headers: range ? { range } : {}, signal: stop.signal });
+    const r = await fetch(address(path), { headers: range ? { range } : {}, signal: stop.signal, cache: req.cache === "reload" ? "reload" : "default" });
     if (!type) return r;
     const headers = new Headers(range ? r.headers : {}); headers.set("content-type", type);
     return new Response(r.body, { status: r.status, headers });
   }
 }
+
+const kept = async (path: string) => await (await caches.open(CACHE)).match(BASE + path) ?? (NAMED.test(path) ? caches.match(BASE + path) : undefined);
 
 /** All of a stored file, or the bytes that the request asks for. */
 async function part(req: Request, r: Response, type?: string): Promise<Response> {
@@ -330,21 +347,37 @@ const updating = () => new Response("A new version of the app is starting.", { s
 async function precache(linux: boolean) {
   if (retired) return;
   const cache = await caches.open(CACHE), { signal } = stop;
-  const large = (p: string) => /linux[-.]|unkernel|alpine/.test(p.split("/")[1]!);
-  const keep = (paths: string[]) => Promise.all(paths.map(async (path) => {
-    const url = BASE + path;
-    if (await cache.match(url)) return;
-    // The version in the query makes the URL new for each build, so what the page has already loaded comes from the HTTP cache.
-    const r = await fetch(`${url}?v=${__VERSION__}`, { signal }).catch(() => undefined);
-    if (!r?.ok) throw new Error(`${path} did not load`);
-    await cache.put(url, r);
+  const all = Object.keys(__PRECACHE__), large = (p: string) => /linux[-.]|unkernel|alpine/.test(p.split("/")[1]!);
+  const pause = (ms: number) => new Promise((r) => { setTimeout(r, ms); signal.addEventListener("abort", r); });
+  /**
+   * What is stored here is used until the next version, so make sure that it is right. A connection can break, and
+   * right after a new version was published, a host may still send some of the old files. What the page has already
+   * loaded comes from the HTTP cache.
+   */
+  const store = async (path: string) => {
+    if (await cache.match(BASE + path)) return;
+    const had = await kept(path);
+    if (had) return cache.put(BASE + path, had);
+    for (const wait of [1000, 5000, 20_000, 0]) {
+      const r = await fetch(address(path), { signal, cache: wait === 1000 ? "default" : "reload" }).catch(() => undefined);
+      const copy = r?.clone(), bytes = r?.ok ? await r.arrayBuffer().catch(() => undefined) : undefined;
+      // Some hosts change files as they send them. Those do not have a hash in the name.
+      if (bytes && (await sha(bytes) === __PRECACHE__[path] || (!wait && !NAMED.test(path)))) return cache.put(BASE + path, copy!);
+      if (wait) await pause(wait);
+      if (signal.aborted) break;
+    }
+    throw new Error(`${path} did not load`);
+  };
+  const keep = (paths: string[], atOnce: number) => Promise.all(Array.from({ length: atOnce }, async () => {
+    for (let p; (p = paths.shift());) await store(p);
   }));
-  await keep(__PRECACHE__.filter((p) => !large(p)));
+  await keep(all.filter((p) => !large(p)), 12);
   if (linux && !(await cache.match(`${BASE}_fullstatic/offline-ready`))) {
-    await new Promise((r) => { setTimeout(r, 1500); signal.addEventListener("abort", r); });
-    await keep(__PRECACHE__.filter(large));
+    await pause(1500);
+    await keep(all.filter(large), 4);
   }
-  if (!linux && __PRECACHE__.some(large)) return;
+  if (!linux && all.some(large)) return;
+  for (const name of await older()) await caches.delete(name);
   await cache.put(`${BASE}_fullstatic/offline-ready`, new Response("yes"));
 }
 

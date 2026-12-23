@@ -31,6 +31,8 @@ export interface LinuxImage {
   size: number;
   /** Bytes a browser downloads before the machine can resume. */
   download?: number;
+  /** Where a browser finds them, in _fullstatic/. The names have a hash of the content, so two builds are never mixed up. */
+  files?: { kernel: string; disk: string; parts: string[] };
   /** SHA-256 of the base image; the snapshot is stamped with it. */
   baseSha256: string;
   user: string;

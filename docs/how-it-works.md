@@ -46,6 +46,8 @@ One server per site, however many tabs are open. The first tab runs it, holding 
 
 The app is kept as soon as it runs, and then opens and works without a network. Linux is kept too, once its background download has finished. On devices where Linux waits for its first use, it works offline after that use.
 
+Every file is compared with its hash before it is kept, and a download that breaks, stalls or arrives damaged is repeated. The files of Linux have the hash in their name. So an update brings only what has changed, and a visitor who comes while you publish never gets half of the old machine and half of the new one.
+
 ## The tooling API
 
 The inspector is built on requests that the app answers itself, under `/__fullstatic/`. They work from the browser console too:

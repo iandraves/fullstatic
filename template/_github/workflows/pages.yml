@@ -14,6 +14,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
+      # Keeps the saved Linux, so that nobody downloads it again when only the app has changed.
+      - uses: actions/cache@v6
+        with: { path: .fullstatic/cache, key: "linux-${{ hashFiles('**') }}", restore-keys: linux- }
       - run: npm install
       - run: npm test
       - run: npm run build
