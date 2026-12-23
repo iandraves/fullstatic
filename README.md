@@ -94,7 +94,7 @@ FROM alpine
 RUN apk add --no-cache imagemagick imagemagick-jpeg imagemagick-webp
 ```
 
-It is booted and set up when you build, and saved *while it runs*. Browsers resume it from there, so your visitors never wait for it to boot.
+It is booted and set up when you build, and saved *while it runs*. Browsers resume it from there, so your visitors never wait for it to boot. It is ordinary Alpine: [PostgreSQL, nginx, ffmpeg, Java, pandas and others](docs/linuxfile.md#what-runs-in-it) run as they are.
 
 Also included: [files](docs/server.md#files) that the server and Linux share, [live updates](docs/server.md#publish-and-subscribe), [accounts](docs/server.md#accounts-fullstaticauth) with roles and an audit log, [terminals](docs/server.md#terminal) for your pages, and [tests](docs/server.md#tests-fullstatictest) that run the whole app on Node.
 

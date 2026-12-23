@@ -12,7 +12,7 @@ For building an app *with* fullstatic, read [template/AGENTS.md](template/AGENTS
 - `src/server.ts`, `client.ts`, `terminal.ts`, `auth.ts`, `test.ts`: the public modules. Their comments are the API's documentation in editors.
 - `template/`: what `fullstatic init` copies. A leading `_` becomes `.`, `.tmpl` is dropped, and `%NAME%` and `%FULLSTATIC%` are filled in.
 - `site/`: the website, in plain HTML, CSS and JavaScript. `stack.js` is the top of the page, `scene.js` and `shaders.js` draw it with WebGL, `engine.js` runs `examples/machine` in a frame that lies on the top slab, `type.mjs` draws the typeface, `docs.mjs` makes `docs.html` from `docs/`. `build.mjs` builds it.
-- `test/`: `node`, `linuxfile`, `budget`, `countersign`, `machine` and `robust` (crashes, floods, fork bombs) run on Node. `browser` (also slow and broken networks, and new versions), `sites`, `demo` and `site` run in Chromium.
+- `test/`: `node`, `linuxfile`, `budget`, `docs` (links), `countersign`, `machine` and `robust` (crashes, floods, fork bombs) run on Node. `browser` (also slow and broken networks, and new versions), `sites`, `demo` and `site` run in Chromium.
 
 ## Rules
 

@@ -151,7 +151,10 @@ export async function buildImage(
     const end: any = await p.ended;
     if (end.code !== 0)
       throw new FullstaticError(
-        `Linuxfile:${line}: the command failed with exit code ${end.code ?? end.signal}.\n  ${command}\n\n${output.trim().split("\n").slice(-25).join("\n")}`
+        `Linuxfile:${line}: the command failed with exit code ${end.code ?? end.signal}.\n  ${command}\n\n${output.trim().split("\n").slice(-25).join("\n")}`,
+        /No space left on device|Cannot allocate memory/.test(output) || end.signal === 9 || end.code === 137
+          ? `The machine is full. Its memory also holds its disk. Give it more with MEMORY in the Linuxfile, for example MEMORY ${Math.min(2032, spec.memory * 2)}.`
+          : undefined,
       );
   };
   try {

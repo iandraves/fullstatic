@@ -21,7 +21,7 @@ ENV LANG=C.UTF-8
 | `CMD command` | A program that is already running when the machine resumes. |
 | `EXPOSE port` | The port `CMD` listens on. The build waits until it answers. |
 | `HEALTHCHECK CMD command` | The build also waits until this command succeeds. Use it to warm the program up. |
-| `MEMORY 512` | Megabytes, from 64 to 2032. The default is 256. |
+| `MEMORY 512` | Megabytes, from 64 to 2032. The default is 256. What you install and write outside of `/data` has to fit into half of it. |
 
 Lines can continue with `\`, and `#` starts a comment. Volumes, stages and other bases are not supported; the build names the line if you use one.
 
@@ -72,6 +72,39 @@ Photos of phones have 12 megapixels and more, which take about 100 MB each while
 
 Without a `server.js`, requests go to the port in `EXPOSE`. An existing server in any language works, at Linux speed: slower than a `server.js`, and visitors wait for the whole machine to download.
 
+## What runs in it
+
+Alpine's packages, unchanged. We have tried these, and the size is what a visitor downloads once:
+
+| Packages | Size |
+| --- | ---: |
+| `valkey` (Redis) · `php84` · `nginx` · `ruby` | 16 to 21 MB |
+| `imagemagick` with JPEG and WebP | 25 MB |
+| `typst` · `python3` | 30 MB |
+| `postgresql17` · `nodejs` | 37 to 41 MB |
+| `tesseract-ocr` · `ffmpeg` · `py3-pandas` | 51 to 65 MB |
+| `gcc` · `openjdk21-jre-headless` | 78 to 81 MB |
+| `go` · `rust`, with `MEMORY 2032` | 134 to 215 MB |
+
+Compilers work, but large ones are slow: the first `go run` takes minutes. Compile on your computer instead, for Linux on ARM (`GOOS=linux GOARCH=arm64`), and `COPY` the program.
+
+PostgreSQL, for example, is running before the visitor's first query:
+
+```dockerfile
+FROM alpine
+RUN apk add --no-cache postgresql17 postgresql17-client
+RUN mkdir -p /run/postgresql /pg && chown postgres /run/postgresql /pg && su postgres -c "initdb -D /pg"
+CMD su postgres -c "postgres -D /pg"
+HEALTHCHECK CMD su postgres -c "psql -c 'select 1'"
+MEMORY 512
+```
+
+```js
+await sh`psql -U postgres --csv -c ${"select version()"}`.text();
+```
+
+It starts over on every visit, because `/pg` is not in `/data`. Data that has to stay belongs in [`sql`](server.md#sql) or [`files`](server.md#files).
+
 ## What is kept
 
 `/data` is kept between visits and shared with the server. Everything else in the machine starts from the saved state each time, as a container does.
@@ -88,7 +121,7 @@ Programs reach the app's own server at `http://app`:
 curl http://app/api/notes
 ```
 
-That is also the way to give one program access to one site: let it call `http://app/…`, and send the request on with `fetch()` in `server.js`. The [machine example](../examples/machine/agents.js) does that: it adds an API key that Linux never sees, and gets programs from npm while the page is open.
+That is also the way to give one program access to one site: let it call `http://app/…`, and send the request on with `fetch()` in `server.js`. The [machine example](https://github.com/iandraves/fullstatic/tree/main/examples/machine/agents.js) does that: it adds an API key that Linux never sees, and gets programs from npm while the page is open.
 
 ## Network
 

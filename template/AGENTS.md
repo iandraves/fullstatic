@@ -115,6 +115,7 @@ await app.close();
 - `server.js` runs in a browser: no `node:fs`, `process.env`, Express or raw sockets. Use `files`, `sql` and `sh`.
 - `fetch()` to other sites from `server.js` follows the browser's CORS rules. Linux has no network in the browser. Its programs reach this server at `http://app`.
 - Work with much computing belongs in `server.js`: there it runs at full speed. Programs in Linux compute 6 to 24 times slower than native.
+- Alpine's packages work unchanged, also servers: start one with `CMD`, and it is already running when the visitor comes. `node_modules/fullstatic/docs/linuxfile.md` has a recipe for PostgreSQL.
 - `RUN` steps have the network, visitors do not. Install everything in the `Linuxfile`. What you install is part of the download: 13 MB for Alpine, 30 MB with Python, 60 MB with ImageMagick, Ghostscript and fonts.
 - Paths in pages are absolute (`/api/notes`). They also work when the site is published under a path.
 - Nothing checks types while building. Run `npx -p typescript tsc --noEmit` if you want that.
@@ -128,6 +129,7 @@ await app.close();
 | `sql.tx() got an async function` | Do the async work first, then write its result in the transaction. |
 | `Cannot bind an object to a SQL parameter` | Store `JSON.stringify(value)`. |
 | `fetch() returned nothing` | Return a `Response` from every branch. |
+| `No space left on device` in a `RUN` step | Raise `MEMORY`: what is installed has to fit into half of it. |
 | `not found` from `sh` | Add the package to `RUN apk add --no-cache …`. The names are Alpine's. |
 | `Killed, most likely because the machine ran out of memory`, or `Linux stopped while this was running` | Raise `MEMORY` in the `Linuxfile`; the default is 256. |
 | `Unexpected token … is not valid JSON` in a page or a test | The server threw, and answered 500 with the error as text. `npx fullstatic fetch` shows it. |

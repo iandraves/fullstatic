@@ -58,6 +58,12 @@ test("a failing RUN shows its output and is not cached", () => app({
     assert.match(r.err, /before[\s\S]*\/missing/);
   }
 }));
+test("a RUN that fills the machine says what to change", () => app({
+  "server.js": server,
+  Linuxfile: "FROM alpine\nMEMORY 100\nRUN dd if=/dev/zero of=/big bs=1M count=200",
+}, (run) => {
+  assert.match(run("build").err, /No space left on device[\s\S]*MEMORY 200/);
+}));
 test("builds of one project side by side", async () => {
   const dir = mkdtempSync(join(tmpdir(), "fullstatic-"));
   try {

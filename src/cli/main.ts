@@ -10,6 +10,12 @@ import type { Progress } from "./image.ts";
 import { here, loadProject, packageVersion, writeSite, type Project } from "./project.ts";
 import { appHandler, listen, siteHandler } from "./serve.ts";
 
+/** A path as one would type it from here: relative, unless it is far away. */
+const near = (path: string) => {
+  const short = relative(process.cwd(), path) || ".";
+  return short.startsWith(join("..", "..", "..")) ? path : short;
+};
+
 const color = (c: any, s: string) => styleText(c, s, { stream: process.stderr });
 const dim = (s: string) => color("dim", s);
 const bold = (s: string) => color("bold", s);
@@ -82,7 +88,7 @@ async function main() {
       if (o.json)
         return console.log(JSON.stringify({ out, version: p.manifest.version, bytes, ms: Math.round(performance.now() - t) }));
       say(
-        `${green("✓")} Built ${bold(p.manifest.name)} in ${ms(performance.now() - t)}: ${relative(process.cwd(), out) || "."}/, ${mb(bytes)}${linux ? dim(` (${mb(linux)} is Linux, loaded in the background)`) : ""}`
+        `${green("✓")} Built ${bold(p.manifest.name)} in ${ms(performance.now() - t)}: ${near(out)}/, ${mb(bytes)}${linux ? dim(` (${mb(linux)} is Linux, loaded in the background)`) : ""}`
       );
       return say(dim("  Host it anywhere that serves static files. Try it first with `fullstatic preview`."));
     }
@@ -91,9 +97,9 @@ async function main() {
       const out = resolve(dir, o.out ?? "dist");
       const base = `/${(o.base ?? "").replace(/^\/|\/$/g, "")}/`.replace("//", "/");
       if (!existsSync(join(out, "index.html")))
-        throw new FullstaticError(`No build in ${relative(process.cwd(), out) || out}.`, "Run `fullstatic build` first.");
+        throw new FullstaticError(`No build in ${near(out)}.`, "Run `fullstatic build` first.");
       const s = await listen(siteHandler(() => out, base), port, host, !!o.port);
-      return say(`${green("✓")} Serving ${relative(process.cwd(), out)}/ as a static host would: ${orange(at(s.port, base))}`);
+      return say(`${green("✓")} Serving ${near(out)}/ as a static host would: ${orange(at(s.port, base))}`);
     }
     case "start": {
       const app = await createApp(
@@ -177,11 +183,11 @@ async function main() {
       if (!rest[0] || !data) throw new FullstaticError("import needs a file.", "fullstatic import my-app.fullstatic");
       if (existsSync(join(data, "app.db")))
         throw new FullstaticError(
-          `There is data in ${relative(process.cwd(), data)} already.`,
+          `There is data in ${near(data)} already.`,
           "Import into another place with --data, or move the old data away first."
         );
       importData(new Uint8Array(readFileSync(rest[0])), data);
-      return say(`${green("✓")} Imported into ${relative(process.cwd(), data)}`);
+      return say(`${green("✓")} Imported into ${near(data)}`);
     }
     default: throw new FullstaticError(`Unknown command: ${command}`, "See `fullstatic --help`.");
   }
@@ -266,7 +272,7 @@ function init(target: string) {
     writeFileSync(to, readFileSync(join(from, f), "utf8").replaceAll("%NAME%", name).replaceAll("%FULLSTATIC%", release));
   }
   say(`${green("✓")} Created ${bold(name)} with ${files.length} files.\n`);
-  if (dir !== process.cwd()) say(`  cd ${relative(process.cwd(), dir)}`);
+  if (dir !== process.cwd()) say(`  cd ${near(dir)}`);
   say("  npm install\n  npm run dev\n");
 }
 
