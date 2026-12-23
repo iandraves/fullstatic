@@ -110,7 +110,7 @@ const plain = () => {
   document.body.classList.add("flat");
   const nothing = () => {};
   return {
-    picked: -1, rise: nothing, write: nothing, hover: nothing, focus: nothing, peek: nothing, call: nothing, live: nothing, layout: nothing, steady: nothing, flash: nothing, wake: nothing,
+    picked: -1, rise: nothing, write: nothing, hover: nothing, focus: nothing, peek: nothing, call: nothing, live: nothing, layout: nothing, steady: nothing, flash: nothing, wake: nothing, go: nothing,
     pick(i) { this.picked = i; },
     async set(i, state, { note } = {}) { onState(i, state, note); },
   };
@@ -181,7 +181,7 @@ function place() {
   $("after").inert = !live || i >= 0 && !inside;
   more.inert = i < 0;
   more.hidden = inside && i < 0;
-  const away = live || i >= 0 || states[APP] !== "off";
+  const away = live || busy || i >= 0 || states[APP] !== "off";
   play.classList.toggle("away", away);
   scene.call(!away);
 }
@@ -266,6 +266,8 @@ async function start() {
   busy = true;
   $("trouble").textContent = "";
   scene.peek(false);
+  scene.go();
+  place();
   try {
     $("news").textContent = `Started in ${time(await deploy(report, box, heard))}. Open a layer to use it.`;
     live = true;
@@ -313,7 +315,7 @@ function showing(i) {
       // Nothing moves, for example because the real app covers it: once, as it looks in the end
       if (painted >= end) return;
       painted = Math.max(now, end);
-      return { ...tested, at: 0 };
+      return { ...tested, at: -Infinity };
     },
   };
 }
@@ -337,7 +339,7 @@ play.onpointerleave = play.onblur = () => lift(false);
 // A press counts wherever the pointer is let go.
 play.onpointerdown = (e) => {
   play.setPointerCapture(e.pointerId);
-  scene.rise(0.4);
+  scene.rise(0.28);
 };
 play.onpointerup = play.onclick = () => void start();
 

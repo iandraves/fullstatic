@@ -82,11 +82,20 @@ void main() {
 }`,
     `${common}
 uniform sampler2D uTex;
+uniform vec3 uAt;
+uniform vec2 uGrid;
+uniform float uPress;
 in vec3 p, n;
 in vec2 uv;
 out vec4 o;
 
 void main() {
+  // Once it is down, it breaks up into the grains of the static that it lies in, from its middle outward.
+  if (uPress > 0.0) {
+    vec2 c = floor(((p.xz - uAt.xz) / vec2(${f(SCREEN.w)}, ${f(SCREEN.d)}) + 0.5) * uGrid);
+    float own = fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453);
+    if (own * 0.62 + 0.3 * length(uv - 0.5) < uPress * 1.9 - 0.12) discard;
+  }
   vec3 m = normalize(n), v = normalize(uEye - p);
   // White plastic: the top is the brightest, and each side has a shade of its own.
   float lit = 0.1 + 0.84 * smoothstep(0.0, 1.0, m.y) + 0.26 * max(dot(vec3(m.x, 0.0, m.z), LAMP), 0.0);
@@ -112,7 +121,7 @@ void main() {
     `${common}
 uniform sampler2D uTex;
 uniform vec3 uAt;
-uniform float uTime, uTune, uSeed, uCall, uRise;
+uniform float uTime, uTune, uSeed, uCall, uRise, uPress;
 uniform vec2 uGrid;
 in vec3 p;
 in vec2 uv;
@@ -147,6 +156,12 @@ vec3 tuning() {
   // Rings go out from Deploy.
   float far = length((p.xz - uAt.xz) * vec2(0.85, 1.0));
   bright *= 1.0 + uCall * (1.5 * pow(0.5 + 0.5 * sin(far * 9.0 - uTime * 2.6), 5.0) - 0.3) * smoothstep(1.6, 0.5, far);
+  // Deploy was pressed: a front of light runs from its edges outward, and the static behind it is stirred up for a moment.
+  if (uPress > 0.0) {
+    float edge = length(max(abs(p.xz - uAt.xz) - vec2(${f(KEY.w / 2)}, ${f(KEY.d / 2)}), 0.0)), front = uPress * 2.3 - 0.1;
+    float ring = exp(-pow((edge - front) / (0.05 + 0.12 * uPress), 2.0)), wake = smoothstep(front, front - 0.7, edge) * smoothstep(front - 1.5, front - 0.3, edge);
+    bright += exp(-1.5 * uPress) * (ring * (0.25 + 0.9 * snow(cell)) + wake * 0.5 * pow(snow(cell), 1.6));
+  }
 
   float off = pow(1.0 - uTune, 4.0);
   float slip = (wave(uv.y * 9.0 + uTime * 3.0) * 0.5 + wave(uv.y * 46.0 - uTime * 9.0) * 0.16) * off;
@@ -162,12 +177,13 @@ void main() {
   float shade = mix(0.42, 1.0, light(p).y);
   vec3 c = uTune < 1.0 ? tuning() : texture(uTex, uv).rgb;
   // Deploy stands in a hole of its own, and throws a shadow.
-  if (uCall > 0.0) {
+  float up = uCall * smoothstep(0.0, ${f(KEY.h * 0.4)}, uRise);
+  if (up > 0.0) {
     const vec2 key = vec2(${f(KEY.w)}, ${f(KEY.d)});
     vec2 q = p.xz - uAt.xz;
-    shade *= 1.0 - 0.85 * cover(q + LAMP.xz / LAMP.y * uRise * 0.5, key, 0.015 + uRise * 0.35);
+    shade *= 1.0 - 0.85 * up * cover(q + LAMP.xz / LAMP.y * uRise * 0.5, key, 0.015 + uRise * 0.35);
     vec2 g = abs(q) - key / 2.0 - 0.045 + 0.1;
-    c *= 1.0 - uCall * smoothstep(0.006, -0.006, length(max(g, 0.0)) - 0.1);
+    c *= 1.0 - up * smoothstep(0.006, -0.006, length(max(g, 0.0)) - 0.1);
   }
 
   // A thin frame, and round corners

@@ -14,6 +14,9 @@
 .say .trouble { position: relative; padding: 2px 0 2px 28px; color: #fff; white-space: pre-line; }
 .trouble::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 12px; background: url(static.png) 0 0 / 160px 64px; image-rendering: pixelated; }
 #news { color: #fff; }
+/* The windows behind an open one reach up here. */
+#more { pointer-events: none; }
+#more > * { pointer-events: auto; }
 .act { display: flex; flex-wrap: wrap; gap: 10px; }
 .scene { position: relative; height: 560px; }
 .scene > canvas { position: absolute; left: calc(var(--side) * -1); top: 0; display: block; touch-action: pan-y; cursor: grab; }

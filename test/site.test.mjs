@@ -91,6 +91,25 @@ test("Deploy starts the real app, and every layer can be used", long, async () =
   await page.context().close();
 });
 
+test("the windows behind an open one can be clicked, at every size", long, async () => {
+  await Promise.all([[1017, 1080], [870, 750], [1440, 900]].map(async ([width, height]) => {
+    const { page, problems, live, layer } = await open({ viewport: { width, height } });
+    await page.click("#deploy");
+    await live();
+    await layer("Linux");
+    const title = page.locator("#names [aria-expanded=true] b");
+    // The one right behind it, by its upper edge: from the bottom layer to the top one, which comes to the front.
+    for (const name of ["Your app", "Server"]) {
+      const box = await page.locator(".live.on, iframe.live.on").first().boundingBox();
+      await page.mouse.click(box.x + box.width * 0.4, box.y - 16);
+      await title.filter({ hasText: name }).waitFor();
+      await page.locator(".live.on").waitFor();
+    }
+    assert.deepEqual(problems, []);
+    await page.context().close();
+  }));
+});
+
 test("the whole page works with the keyboard", long, async () => {
   const { page, live } = await open();
   for (let i = 0; i < 12 && await page.evaluate(() => document.activeElement.id) !== "deploy"; i++) await page.keyboard.press("Tab");

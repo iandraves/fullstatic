@@ -87,7 +87,7 @@ export const LAYERS = [
     docs: "server#in-pages-fullstaticclient",
     live: "A build server. It compiles and tests every commit, right here, with one light for each test. Commit a bug, and see where it goes dark.",
     /** The app as it looks with a window of this size, but bolder. */
-    paint(g, { runs, result, at } = { runs: [{ passed: 3999, message: "4 is IV, 9 is IX", hash: "" }], result: ".".repeat(3999), at: 0 }) {
+    paint(g, { runs, result, at } = { runs: [{ passed: 3999, message: "4 is IV, 9 is IX", hash: "" }], result: ".".repeat(3999), at: -Infinity }) {
       g.fillStyle = "#0a0a0b";
       g.fillRect(0, 0, W, H);
       const [run] = runs, now = performance.now();

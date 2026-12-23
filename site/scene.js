@@ -266,6 +266,8 @@ export function createScene(
   let frame = 0;
   let last = 0;
   let seen = true;
+  /** When Deploy was pressed */
+  let pressed = -Infinity;
   let vp = new Float32Array(16);
   let eye = [0, 0, 9];
   let basis;
@@ -340,13 +342,14 @@ export function createScene(
     L.forEach((l, i) => {
       // The top slab stays where it is as long as it carries Deploy.
       const away = i === hover && i !== picked && !(cam.call.to && i === L.length - 1);
-      const dim = poses || picked < 0 || i === picked ? away ? 1.1 : 1 : away ? 0.8 : 0.42;
+      const dim = poses || picked < 0 || i === picked ? away ? 1.1 : 1 : away ? 0.95 : 0.42;
       put(l.out, away ? 1 : 0);
       put(l.dim, dim);
       if (l.pulled && !jump && !calm.matches && seen) return;
       put(l.x, at[i].x ?? 0);
       put(l.y, at[i].y);
-      put(l.z, at[i].z);
+      // One that lies behind the open one comes up a little under the pointer.
+      put(l.z, at[i].z - (away && picked >= 0 ? 0.035 : 0));
     });
     if (seen) wake();
     else draw();
@@ -424,7 +427,7 @@ export function createScene(
       if (a.uBase) gl.uniform3f(a.uBase, 0.055, 0.055, 0.06);
       return a;
     };
-    const top = L.length - 1;
+    const top = L.length - 1, since = (performance.now() - pressed) / 1e3;
     L.forEach((l, i) => {
       use("slab", i, 0.45 + 0.55 * l.dim.x);
       gl.bindVertexArray(slabMesh.vao);
@@ -437,6 +440,7 @@ export function createScene(
       gl.uniform2f(a.uGrid, ...grid);
       gl.uniform1f(a.uCall, i === top ? cam.call.x : 0);
       gl.uniform1f(a.uRise, KEY.h * cam.rise.x);
+      gl.uniform1f(a.uPress, since < 3 ? since - (top - i) * 0.11 : 0);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindVertexArray(screenMesh.vao);
@@ -444,11 +448,13 @@ export function createScene(
       gl.disable(gl.BLEND);
     });
     // The key's top, above the slab
-    const rise = at[top * 3 + 1] + T / 2 + KEY.h * cam.rise.x;
-    if (label && cam.rise.x > 0.001) {
+    const rise = at[top * 3 + 1] + T / 2 + Math.max(0.005, KEY.h * cam.rise.x);
+    if (label && (cam.rise.x > 0.001 || since < 0.6)) {
       gl.bindTexture(gl.TEXTURE_2D, label.tex);
       const a = use("key", top, 1);
       gl.uniform3f(a.uAt, at[top * 3], rise - KEY.h / 2, at[top * 3 + 2]);
+      gl.uniform2f(a.uGrid, ...grid);
+      gl.uniform1f(a.uPress, since < 0.6 ? since : 0);
       gl.bindVertexArray(keyMesh.vao);
       gl.drawArrays(gl.TRIANGLES, 0, keyMesh.n);
     }
@@ -703,13 +709,28 @@ export function createScene(
     redraw: draw,
     /** Deploy stands on the top layer, or has gone down into it. */
     call(on) {
+      if (on) pressed = -Infinity;
       for (const s of [cam.call, cam.rise]) if (calm.matches) s.jump(+on);
       else s.to = +on;
       aim();
     },
+    /** Deploy was pressed: the key goes all the way down, and the slabs take the hit one after the other. */
+    go() {
+      if (calm.matches || !seen) return;
+      pressed = performance.now();
+      cam.rise.w = 42;
+      [...L].reverse().forEach((l, k) => setTimeout(() => {
+        l.y.v -= 1.5 - k * 0.25;
+        l.dim.v += 9 - k;
+        wake();
+      }, k * 110));
+      tween(1500, () => {});
+    },
     /** How far Deploy stands out: 1 is as it stands by itself. */
     rise(to) {
       if (!cam.call.to) return;
+      // Down is quick, as with a real key. Up again takes its time.
+      cam.rise.w = to < 1 ? 42 : 16;
       if (calm.matches) cam.rise.jump(to);
       else cam.rise.to = to;
       wake();
