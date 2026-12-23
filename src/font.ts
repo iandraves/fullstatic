@@ -1,13 +1,21 @@
-/** Writes a TrueType font. A glyph is a list of outlines, and an outline a list of points in font units, clockwise. */
+/** Points in font units, clockwise. A glyph is a list of outlines. */
 export type Outline = [x: number, y: number][];
 
-export function font(name: string, em: number, ascent: number, descent: number, advance: number, glyphs: Map<number, Outline[]>) {
+/**
+ * Writes a TrueType font. "advance" is how wide the characters are: all of them, or each one, with 0 for the missing one.
+ * "more" adds tables, such as those of a variable font, or replaces them.
+ */
+export function font(
+  name: string, em: number, ascent: number, descent: number, advance: number | ((code: number) => number),
+  glyphs: Map<number, Outline[]>, more: Record<string, Uint8Array> = {},
+) {
   const codes = [...glyphs.keys()].sort((a, b) => a - b);
   const bytes = (n: number, fill: (v: DataView) => void) => {
     const b = new Uint8Array(n + 3 & ~3); // tables start at multiples of 4
     fill(new DataView(b.buffer));
     return { b, n };
   };
+  const wide = typeof advance === "number" ? () => advance : advance;
   /** 16-bit numbers, one after another. */
   const words = (...w: number[]) => bytes(w.length * 2, (v) => w.forEach((x, i) => v.setUint16(i * 2, x & 0xffff)));
 
@@ -45,9 +53,9 @@ export function font(name: string, em: number, ascent: number, descent: number, 
     ...runs.map((r) => r[1]), 0, ...runs.map((r) => r[0]), ...runs.map((r) => r[2] - r[0]), ...runs.map(() => 0));
   const names = [1, 2, 4, 6].map((id) => [id, id === 2 ? "Regular" : id === 6 ? name.replaceAll(" ", "") : name] as const);
   let at = 0;
-  const tables: Record<string, { b: Uint8Array; n: number }> = {
+  const tables: Record<string, { b: Uint8Array; n: number }> = Object.fromEntries(Object.entries({
     "OS/2": bytes(96, (v) => {
-      [4, advance, 400, 5].forEach((x, i) => v.setUint16(i * 2, x));
+      [4, wide(0), 400, 5].forEach((x, i) => v.setUint16(i * 2, x));
       v.setUint16(62, 64);
       v.setUint16(64, codes[0]!);
       v.setUint16(66, codes.at(-1)!);
@@ -66,9 +74,9 @@ export function font(name: string, em: number, ascent: number, descent: number, 
       v.setInt16(48, 2);
       v.setInt16(50, 1);
     }),
-    hhea: words(1, 0, ascent, -descent, 0, advance, x0, 0, x1, 1, 0, 0, 0, 0, 0, 0, 0, count),
+    hhea: words(1, 0, ascent, -descent, 0, Math.max(...codes.map(wide)), x0, 0, x1, 1, 0, 0, 0, 0, 0, 0, 0, count),
     hmtx: bytes(count * 4, (v) => outlines.forEach((o, i) => {
-      v.setUint16(i * 4, advance);
+      v.setUint16(i * 4, wide(i ? codes[i - 1]! : 0));
       if (o.length) v.setInt16(i * 4 + 2, new DataView(o.buffer).getInt16(2));
     })),
     loca: bytes(loca.length * 4, (v) => loca.forEach((l, i) => v.setUint32(i * 4, l))),
@@ -77,7 +85,8 @@ export function font(name: string, em: number, ascent: number, descent: number, 
       ...names.flatMap(([id, s]) => { const r = [3, 1, 0x409, id, s.length * 2, at]; at += s.length * 2; return r; }),
       ...names.flatMap(([, s]) => [...s].map((c) => c.charCodeAt(0)))),
     post: bytes(32, (v) => { v.setUint32(0, 0x30000); v.setUint32(12, 1); }),
-  };
+    ...Object.fromEntries(Object.entries(more).map(([tag, b]) => [tag, bytes(b.length, (v) => new Uint8Array(v.buffer).set(b))])),
+  }).sort(([a], [b]) => a < b ? -1 : 1));
   const tags = Object.keys(tables), size = tags.reduce((s, t) => s + tables[t]!.b.length, 12 + tags.length * 16);
   const out = new Uint8Array(size), v = new DataView(out.buffer);
   const sum = (b: Uint8Array) => { const d = new DataView(b.buffer); let s = 0; for (let i = 0; i < b.length; i += 4) s = s + d.getUint32(i) >>> 0; return s; };

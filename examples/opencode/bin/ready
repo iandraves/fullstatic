@@ -7,3 +7,5 @@ sees commands
 keys -l hello; sees hello; keys C-u
 keys -l /connect; keys Enter; sees Anthropic; keys Escape
 sees "Ask anything"
+# opencode gives memory back once it has nothing to do. That makes the download a quarter smaller.
+sleep 25

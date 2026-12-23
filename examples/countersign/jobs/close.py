@@ -69,8 +69,8 @@ issues = "".join(
 )
 with open(f"{out}/{month}.html", "w") as f:
     f.write(f"""<!doctype html><meta charset="utf-8"><title>Close {month}</title>
-<style>body{{font:15px/1.5 system-ui;margin:40px auto;max-width:820px;padding:0 20px;color:#14213d;background:#fff}}h1{{font-size:28px;letter-spacing:-.02em;margin:0}}h2{{font-size:16px;margin:32px 0 8px}}
-table{{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}}td{{border-top:1px solid #d9dee5;padding:6px 12px 6px 0}}p{{color:#56617a}}</style>
+<style>body{{font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;margin:48px auto;max-width:900px;padding:0 20px;color:#17171a;background:#f3f2ec}}h1{{font-size:28px;letter-spacing:-.04em;margin:0}}h2{{font-size:14px;margin:36px 0 8px}}
+table{{border-collapse:collapse;width:100%}}td{{border-top:1px solid #cfcdc4;padding:6px 12px 6px 0}}p{{color:#6c6b66}}</style>
 <h1>Month-end close, {month}</h1><p>{len(rows):,} expenses, {money(grand)} in total. Written by Python {sys.version.split()[0]} on {os.uname().sysname} {os.uname().release}.</p>
 <h2>Spending by department</h2><table>{table}</table><h2>{len(findings)} to look at</h2><table>{issues}</table>""")
 json.dump([{"id": int(i), "flag": why} for i, why in findings], open(f"{out}/{month}.json", "w"))

@@ -4,6 +4,8 @@ MEMORY 1024
 RUN apk add --no-cache bash git libstdc++ ripgrep tmux
 RUN mkdir /opt/opencode && wget -qO- https://registry.npmjs.org/opencode-linux-arm64-musl/-/opencode-linux-arm64-musl-1.19.6.tgz | tar xz -C /opt/opencode && ln -s /opt/opencode/package/bin/opencode /usr/local/bin/
 COPY home/ /root/
+# opencode installs a package for plugins at its first start: a minute of work and 100 MB. This and the lock file say that it is there.
+RUN mkdir /root/.config/opencode/node_modules
 COPY bin/ /usr/local/bin/
 WORKDIR /data
 

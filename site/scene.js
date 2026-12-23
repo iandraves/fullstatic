@@ -1,11 +1,12 @@
 // The stack: four solid slabs in one 3D scene. Each one is a thin screen: TV static until it runs, then its picture.
 import { SHADERS } from "./shaders.js";
-import { block, cube, KEY, PICTURE, ROUND as R, SCREEN, SLAB } from "./shapes.js";
+import { block, KEY, PICTURE, plane, ROUND as R, SCREEN, SLAB } from "./shapes.js";
 
 const { w: W, d: D, h: T } = SLAB, DIST = 9.5;
 const rad = Math.PI / 180;
 const BASE = { yaw: 33 * rad, pitch: 27 * rad };
-const NEAR = { yaw: 4 * rad, pitch: 66 * rad };
+/** An open slab faces the viewer. The others lie behind it, and look out over its upper edge. */
+const NEAR = { yaw: 0, pitch: 90 * rad };
 
 const ease = (p) => p < 0.5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2;
 class Spring {
@@ -15,10 +16,10 @@ class Spring {
     this.w = w;
   }
   step(dt) {
-    const { w } = this;
-    for (let k = 0; k < 2; k++) {
-      this.v += (-2 * w * this.v - w * w * (this.x - this.to)) * dt / 2;
-      this.x += this.v * dt / 2;
+    const { w } = this, n = Math.ceil(dt * 120);
+    for (let k = 0; k < n; k++) {
+      this.v += (-2 * w * this.v - w * w * (this.x - this.to)) * dt / n;
+      this.x += this.v * dt / n;
     }
     if (Math.abs(this.v) + Math.abs(this.x - this.to) < 1e-4 * (1 + Math.abs(this.to))) {
       this.x = this.to;
@@ -115,20 +116,8 @@ function anchors(hulls, slides) {
   });
 }
 
-const linear = {};
-/** A color as the shaders want it. */
-const rgba = (hex) => linear[hex] ??= [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2).concat(1);
-/** A box on a screen, as the buffer wants it. Without a color of its own it takes that of the picture below it. */
-const row = ([x, y, w, h, high, color]) => [
-  x / PICTURE.w, y / PICTURE.h, w / PICTURE.w, h / PICTURE.h, high, ...color ? rgba(color) : [0, 0, 0, 0],
-];
-
 /**
- * layers, from the bottom up: {
- *   paint(ctx, state) → [[x, y, w, h, height], …], draws the picture, and returns what stands out of it
- *   boxes(state, now) → [[x, y, w, h, height, color], …], what moves on it
- *   sample, the state until feed() gives another one
- * }
+ * layers, from the bottom up: { paint(ctx, live), draws the picture. "live" is what live() was given, if anything. }
  * poses: named places [{ x, y, z }, …] of the slabs, for a scene that moves between them. Without it, the slabs form a stack that people can turn and open.
  */
 export function createScene(
@@ -153,7 +142,7 @@ export function createScene(
   if (!gl) return;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let aniso;
-  let programs, slabMesh, keyMesh;
+  let programs, slabMesh, screenMesh, keyMesh;
   const build = () => {
     aniso = gl.getExtension("EXT_texture_filter_anisotropic");
     programs = Object.fromEntries(Object.entries(SHADERS).map(([name, src]) => {
@@ -165,7 +154,7 @@ export function createScene(
         if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(`${name}: ${gl.getShaderInfoLog(sh)}`);
         gl.attachShader(pr, sh);
       });
-      ["aPos", "aNor", "aRect", "aHigh", "aColor"].forEach((a, i) => gl.bindAttribLocation(pr, i, a));
+      ["aPos", "aNor"].forEach((a, i) => gl.bindAttribLocation(pr, i, a));
       gl.linkProgram(pr);
       if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
       const at = {};
@@ -176,10 +165,11 @@ export function createScene(
       return [name, { pr, at }];
     }));
     slabMesh = mesh(block(SLAB, R, 0.012));
+    screenMesh = mesh(plane);
     if (key) keyMesh = mesh(block(KEY, KEY.round, 0.022));
     L.forEach(load);
   };
-  const mesh = (data, rects) => {
+  const mesh = (data) => {
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -188,17 +178,7 @@ export function createScene(
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(1);
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
-    const buffer = rects && gl.createBuffer();
-    if (rects) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(rects.flatMap(row)), gl.STATIC_DRAW);
-      for (const [at, size, from] of [[2, 4, 0], [3, 1, 16], [4, 4, 20]]) {
-        gl.enableVertexAttribArray(at);
-        gl.vertexAttribPointer(at, size, gl.FLOAT, false, 36, from);
-        gl.vertexAttribDivisor(at, 1);
-      }
-    }
-    return { vao, buffer, n: data.length / 6, count: rects?.length };
+    return { vao, n: data.length / 6 };
   };
   const send = (l) => {
     gl.bindTexture(gl.TEXTURE_2D, l.tex);
@@ -217,35 +197,36 @@ export function createScene(
         aniso.TEXTURE_MAX_ANISOTROPY_EXT,
         Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))
       );
-    // The first box is the whole screen, without height.
-    l.boxes = mesh(cube, [[0, 0, PICTURE.w, PICTURE.h, 0], ...l.relief]);
-    l.moving = l.source.boxes && mesh(cube, []);
   };
-  const L = layers.map((l, i) => {
-    const c = document.createElement("canvas");
-    c.width = PICTURE.w * 2 * detail;
-    c.height = PICTURE.h * 2 * detail;
-    const g = c.getContext("2d"), slow = calmly;
-    g.scale(2 * detail, 2 * detail);
+  const L = layers.map((l) => {
+    const c = document.createElement("canvas"), much = (l.scale ?? 2) * detail;
+    c.width = PICTURE.w * much;
+    c.height = PICTURE.h * much;
+    const g = c.getContext("2d");
+    g.scale(much, much);
+    l.paint(g);
     return {
       source: l,
-      state: l.sample,
       picture: c,
-      relief: l.paint(g, l.sample) ?? [],
-      x: new Spring(0, slow),
-      y: new Spring(0, slow),
-      z: new Spring(0, slow),
+      x: new Spring(0, calmly),
+      y: new Spring(0, calmly),
+      z: new Spring(0, calmly),
       dim: new Spring(1, 9),
       slide: new Spring(undefined, 15),
       from: new Spring(undefined, 15),
       out: new Spring(0, 13),
-      gone: new Spring(0, 10),
       shift: 0,
       tune: still ? 1 : 0,
-      rise: still ? 1 : 0,
       turn: 0,
     };
   });
+  // What a layer needs before it can paint, such as a picture
+  layers.forEach((l, i) => l.ready?.then(() => repaint(L[i])));
+  const repaint = (l, live) => {
+    l.source.paint(l.picture.getContext("2d"), live);
+    send(l);
+    if (!live) wake();
+  };
   build();
   // The browser may take the graphics card away and give it back later.
   canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
@@ -258,13 +239,15 @@ export function createScene(
   let spread = 0.7;
   let turn = 0;
   let picked = -1;
+  let steady = false;
   let hover = -1;
   let focused = -1;
   let limit = Infinity;
   let pose = first;
   let grid = [300, 195];
   let tweens = [];
-  let area = { x: 0, y: 0, w: 1, h: 1 };
+  /** The free room for the stack, and for the open slab */
+  let rooms = [{ x: 0, y: 0, w: 1, h: 1 }];
   let size = [1, 1];
   let time = 3;
   let wide = 0;
@@ -289,15 +272,12 @@ export function createScene(
     key: new Spring(key ? 1 : 0, 22),
   };
 
-  const places = (sel, gap) => L.map(
-    (_, i) => sel < 0
-      ? { y: (i - 1.5) * gap, z: 0 }
-      : i < sel
-      ? { y: (i - sel) * 0.3 - 0.06, z: 0.5 }
-      : i === sel
-      ? { y: 0, z: 0.5 }
-      : { y: 0.3 + (i - sel) * 0.45, z: 0.5 }
-  );
+  const places = (sel, gap) => L.map((_, i) => {
+    if (sel < 0) return { y: (i - 1.5) * gap, z: 0 };
+    // The open slab is the front card of a deck, and the others keep their order behind it.
+    const behind = i === sel ? 0 : L.length - i - (i < sel ? 1 : 0);
+    return { y: -0.42 * behind, z: -0.2 * behind };
+  });
   const look = (yaw, pitch) => {
     const cy = Math.cos(yaw);
     const sy = Math.sin(yaw);
@@ -313,11 +293,11 @@ export function createScene(
   };
   // Aim the camera so that the slabs fill the free area.
   function aim(jump) {
-    const view = poses || picked < 0 ? BASE : NEAR;
+    const view = poses || picked < 0 ? BASE : NEAR, area = picked < 0 ? rooms[0] : rooms[1] ?? rooms[0];
     const at = poses ? poses[pose] : places(picked, spread);
     const v = look(view.yaw + turn, view.pitch);
     let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
-    const fitAt = poses ? at : picked >= 0 ? at.slice(0, picked + 1) : places(-1, Math.max(spread, 0.7));
+    const fitAt = poses || picked >= 0 ? at : places(-1, Math.max(spread, 0.7));
     fitAt.forEach((a) => {
       for (const x of [-W / 2, W / 2]) for (const z of [-D / 2, D / 2]) for (const y of [-T / 2, T / 2 + 0.03]) {
         const [px, py] = project([(a.x ?? 0) + x, a.y + y, a.z + z], v);
@@ -346,16 +326,34 @@ export function createScene(
     }
     L.forEach((l, i) => {
       const away = i === hover && i !== picked;
-      const dim = away ? 1.1 : poses || picked < 0 || i >= picked ? 1 : 0.3;
+      const dim = poses || picked < 0 || i === picked ? away ? 1.1 : 1 : away ? 0.8 : 0.42;
       put(l.out, away ? 1 : 0);
+      put(l.dim, dim);
+      if (l.pulled && !jump && !calm.matches && seen) return;
       put(l.x, at[i].x ?? 0);
       put(l.y, at[i].y);
       put(l.z, at[i].z);
-      put(l.dim, dim);
-      put(l.gone, picked >= 0 && i > picked ? 1 : 0);
     });
     if (seen) wake();
     else draw();
+  }
+
+  /**
+   * Takes a card out of the deck, toward the viewer, and puts it where aim() wants it: it never goes through another one.
+   * The card comes out far enough while the rest moves, and then rises or sinks beside the others.
+   */
+  function pull(l) {
+    const mine = l.pulled = {};
+    for (const k of ["y", "z"]) l[k].w = 11;
+    l.z.to = 2.15;
+    setTimeout(() => {
+      if (l.pulled !== mine) return;
+      l.pulled = undefined;
+      aim();
+      setTimeout(() => {
+        if (!l.pulled) l.y.w = l.z.w = calmly;
+      }, 700);
+    }, 260);
   }
 
   function draw() {
@@ -389,7 +387,7 @@ export function createScene(
         0,
         Math.min(
           SLIDE,
-          (
+          picked >= 0 ? 0 : (
             limit - Math.max(...rest[i].map((p) => p[0]))
           ) * (DIST - dot([l.x.x, l.y.x, l.z.x], b) - 1.8) / (f * Math.max(0.3, r[0]))
         )
@@ -397,28 +395,23 @@ export function createScene(
     });
     outlines = L.map((l, i) => l.shift ? outline(l, l.shift) : rest[i]);
     const at = new Float32Array(L.flatMap((l) => [l.x.x + l.shift, l.y.x, l.z.x]));
-    // What falls apart takes its shadow with it.
-    const lit = new Float32Array(L.flatMap((l) => [l.x.x + l.shift, l.y.x + l.gone.x * 9, l.z.x]));
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(...background, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     const use = (name, i, dim) => {
-      const { pr, at: a } = programs[name], l = L[i];
+      const { pr, at: a } = programs[name];
       gl.useProgram(pr);
       gl.uniformMatrix4fv(a.uVP, false, vp);
-      gl.uniform3fv(a.uSlab, lit);
+      gl.uniform3fv(a.uSlab, at);
       gl.uniform3fv(a.uEye, eye);
       gl.uniform1f(a.uDim, dim);
-      gl.uniform1f(a.uGone, l.gone.x * 1.03);
-      gl.uniform1f(a.uGrain, 2 * canvas.width / w);
       gl.uniform3f(a.uAt, at[i * 3], at[i * 3 + 1], at[i * 3 + 2]);
       if (a.uBase) gl.uniform3f(a.uBase, 0.055, 0.055, 0.06);
       return a;
     };
     const top = L.length - 1, high = cam.key.x * KEY.h;
     L.forEach((l, i) => {
-      if (l.gone.x > 0.97) return;
       use("slab", i, 0.45 + 0.55 * l.dim.x);
       gl.bindVertexArray(slabMesh.vao);
       gl.drawArrays(gl.TRIANGLES, 0, slabMesh.n);
@@ -428,19 +421,11 @@ export function createScene(
       gl.uniform1f(a.uTune, Math.max(l.tune, cam.peek.x * 0.32));
       gl.uniform1f(a.uSeed, i + 1);
       gl.uniform2f(a.uGrid, ...grid);
-      gl.uniform1f(a.uRise, l.rise);
       gl.uniform1f(a.uKey, i === top && high > 4e-3 ? high : 0);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.bindVertexArray(l.boxes.vao);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, l.boxes.n, l.tune < 1 ? 1 : l.boxes.count);
-      if (l.moving && l.tune === 1) {
-        const boxes = l.source.boxes(l.state, l.fed ? Date.now() : 0);
-        gl.bindVertexArray(l.moving.vao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, l.moving.buffer);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(boxes.flatMap(row)), gl.DYNAMIC_DRAW);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, l.moving.n, boxes.length);
-      }
+      gl.bindVertexArray(screenMesh.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, screenMesh.n);
       gl.disable(gl.BLEND);
     });
     const on = (x, z) => screen([at[top * 3] + x, at[top * 3 + 1] + T / 2 + high, at[top * 3 + 2] + z]);
@@ -465,18 +450,22 @@ export function createScene(
   }
   const moving = () => [
     ...Object.values(cam),
-    ...L.flatMap((l) => [l.x, l.y, l.z, l.dim, l.out, l.gone, ...poses ? [] : [l.slide, l.from]]),
+    ...L.flatMap((l) => [l.x, l.y, l.z, l.dim, l.out, ...poses ? [] : [l.slide, l.from]]),
   ];
   function tick(t) {
     frame = 0;
-    const loud = L.some((l) => l.tune < 1 || l.fed && l.gone.x < 0.99) && !calm.matches;
-    const dt = Math.min(0.034, (t - last) / 1e3 || 0.016);
+    const loud = L.some((l) => l.tune < 1 || l.live);
+    const dt = Math.min(0.12, (t - last) / 1e3 || 0.016);
     let busy = tweens.length > 0;
     tweens = tweens.filter((w) => w(t));
     for (const s of moving()) if (s.step(dt)) busy = true;
     // Static and small things on a screen move slowly: half the frames are enough.
     if (busy || t - last > 30) {
-      time += loud ? Math.min(0.05, (t - last) / 1e3 || 0) : 0;
+      time += loud && !calm.matches ? Math.min(0.05, (t - last) / 1e3 || 0) : 0;
+      for (const l of L) if (l.live && l.tune > 0) {
+        const picture = l.live();
+        if (picture) repaint(l, picture);
+      }
       last = t;
       draw();
       if (!poses && L.some((l) => Math.abs(l.slide.to - l.slide.x) + Math.abs(l.from.to - l.from.x) > 2e-3))
@@ -528,7 +517,6 @@ export function createScene(
     const d = [0, 1, 2].map((k) => r[k] * a + u[k] * c - b[k]);
     let best = -1, near = 1e9;
     L.forEach((l, i) => {
-      if (picked >= 0 && i > picked) return;
       const lo = [l.x.x - W / 2, l.y.x - T / 2, l.z.x - D / 2];
       const hi = [l.x.x + W / 2, l.y.x + T / 2, l.z.x + D / 2];
       let t0 = 0, t1 = 1e9;
@@ -548,7 +536,7 @@ export function createScene(
     const b = canvas.getBoundingClientRect();
     return [e.clientX - b.left, e.clientY - b.top];
   };
-  const hand = () => hover >= 0 && canPick?.(hover) ? "pointer" : "";
+  const hand = () => hover >= 0 && canPick?.(hover) !== false ? "pointer" : "";
   const over = (i) => {
     if (i < 0) i = focused;
     if (i === hover) return;
@@ -576,6 +564,7 @@ export function createScene(
         const dx = e.clientX - grab.x, dy = e.clientY - grab.y;
         if (!grab.moved && Math.hypot(dx, dy) < 6) return;
         grab.moved = true;
+        if (picked >= 0) return;
         canvas.style.cursor = "grabbing";
         turn = Math.max(-0.62, Math.min(0.62, grab.turn - dx / 260));
         if (!grab.touch && picked < 0) spread = Math.max(0.3, Math.min(0.95, grab.spread - dy / 420));
@@ -585,7 +574,7 @@ export function createScene(
       if (e.pointerType === "touch") return;
       const [x, y] = point(e);
       over(hit(x, y));
-      if (!calm.matches) {
+      if (!calm.matches && !steady && picked < 0) {
         cam.px.to = -(x / size[0] - 0.5) * 0.1;
         cam.py.to = (y / size[1] - 0.5) * 0.06;
         wake();
@@ -612,21 +601,15 @@ export function createScene(
   /** Tunes a layer to a clearness from 0, static, to 1, its picture. A later call replaces an earlier one. */
   async function tuneTo(l, to, ms) {
     const me = ++l.turn, from = l.tune;
-    if (to < 1) l.rise = 0;
     await tween(ms * Math.max(0.25, Math.abs(to - from)), (p) => {
       if (me === l.turn) l.tune = from + (Math.min(to, to < 1 ? 0.999 : 1) - from) * ease(p);
     });
-    if (me === l.turn && to === 1) {
-      l.tune = 1;
-      void tween(800, (p) => {
-        if (me === l.turn) l.rise = p;
-      });
-    }
+    if (me === l.turn && to === 1) l.tune = 1;
   }
   return {
-    layout(w, h, free) {
+    layout(w, h, free, open) {
       size = [w, h];
-      area = free;
+      rooms = [free, open];
       limit = free.limit ?? Infinity;
       const dpr = Math.min(2, devicePixelRatio || 1);
       const nx = Math.round(Math.max(170, Math.min(460, free.w / 1.75)));
@@ -654,13 +637,15 @@ export function createScene(
     get wide() {
       return wide;
     },
-    /** Gives a layer the state to show from now on. */
-    feed(i, state) {
-      const l = L[i], g = l.picture.getContext("2d");
-      l.state = state;
-      l.fed = true;
-      l.source.paint(g, state);
-      send(l);
+    /** From now on a layer shows what "picture" returns: a canvas, or nothing for what it shows already. */
+    live(i, picture) {
+      L[i].live = picture;
+      wake();
+    },
+    /** While this is on, the stack does not follow the pointer, so that what is under it stays there. */
+    steady(on) {
+      steady = on;
+      if (on) cam.px.to = cam.py.to = 0;
       wake();
     },
     pick(i) {
@@ -668,6 +653,10 @@ export function createScene(
       picked = i;
       over(-1);
       turn = 0;
+      cam.px.to = cam.py.to = 0;
+      // The one that comes to the front, or leaves it, goes around the others.
+      const mover = L[i >= 0 ? i : was];
+      if (!calm.matches && seen && mover && (i < 0 ? was : i) < (i < 0 || was < 0 ? L.length - 1 : L.length)) pull(mover);
       if (i >= 0) cam.tie.jump(0);
       else if (was >= 0) {
         if (calm.matches) cam.tie.jump(1);
@@ -706,7 +695,7 @@ export function createScene(
       const l = L[i];
       if (now) {
         l.turn++;
-        l.tune = l.rise = state === "running" ? 1 : 0;
+        l.tune = state === "running" ? 1 : 0;
         wake();
         return;
       }

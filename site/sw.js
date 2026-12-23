@@ -27,5 +27,5 @@ addEventListener("fetch", (e) => {
   const home = new URL("./", location.href), { method, url } = e.request;
   if (method !== "GET" || !url.startsWith(home.href)) return;
   // The demos and the package are not part of the page.
-  if (!/^(demo\/|countersign\/|cli$)/.test(url.slice(home.href.length))) e.respondWith(answer(e));
+  if (!/^(demo\/|opencode\/|countersign\/|cli$)/.test(url.slice(home.href.length))) e.respondWith(answer(e));
 });

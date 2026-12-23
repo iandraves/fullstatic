@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>fullstatic</title>
-<meta name="description" content="An open-source tool for building web apps with no backend. Server, database and real Linux, running in the browser.">
-<link rel="icon" href="data:,">
+<title>fullstatic: ship the full stack, host none of it</title>
+<meta name="description" content="Your server code, a database and a real Linux run inside the visitor's browser tab. You publish a folder of files, and have no servers to rent or run. Open source.">
+<meta name="theme-color" content="#0a0a0b">
+<meta property="og:title" content="fullstatic">
+<meta property="og:description" content="Ship the full stack. Host none of it. Server, database and Linux run in the visitor's browser tab.">
+<meta property="og:image" content="https://iandraves.github.io/fullstatic/pictures/card.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fullstatic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="home.css">
 </head>
@@ -20,69 +25,36 @@
   <section class="hero">
     <div class="words" id="words">
       <div class="say" id="before">
-        <h1><span>Ship the full stack.</span> <span>Host none of it.</span></h1>
-        <div class="rest">
-          <p>fullstatic is an open-source tool for building web apps with no backend. Server, database and real Linux, running in the browser. Deploy it as static files, even on GitHub Pages.</p>
-          <div class="act">
-            <a class="go" href="demo/" target="_blank">Open the demo</a>
-            <a class="do" href="#start">Get started</a>
-            <a class="do" href="https://github.com/iandraves/fullstatic">%GITHUB%GitHub</a>
-          </div>
+        <h1><span>Ship the <i>full stack.</i></span> <span>Host none <i>of it.</i></span></h1>
+        <p>Your server code, a SQL database and a real Linux run inside the browser tab of whoever opens your app. All you publish is a folder of files. So there is no server to rent, scale, patch or watch, data stays on the visitor's device, and the app works offline.</p>
+        <p class="trouble" id="trouble" role="alert"></p>
+        <div class="act">
+          <a class="go" href="#start">Get started</a>
+          <a class="do" href="https://github.com/iandraves/fullstatic">%GITHUB%GitHub</a>
         </div>
       </div>
       <div class="say" id="after" inert>
-        <h1 tabindex="-1"><span>This page</span> <span>is the server.</span></h1>
-        <div class="rest">
-          <p>Servers used: 0. Turn off your Wi-Fi and try again. A delivery service now runs in this tab: its server, its database, and a Linux that plans the routes.</p>
-          <div class="act">
-            <a class="go" href="demo/" target="_blank">Open the app</a>
-            <button class="do" id="crash">Crash the server</button>
-          </div>
+        <h1 tabindex="-1"><span>This page</span> <span>is the <i>server.</i></span></h1>
+        <p>Servers used: 0. Turn off your Wi-Fi and try again. The mountains are painted by a C program, which Linux compiled in this tab a moment ago.</p>
+        <p id="news" role="status"></p>
+        <div class="act">
+          <a class="go" href="demo/" target="_blank">Open it in a tab</a>
+          <button class="do" id="crash">Crash the server</button>
         </div>
       </div>
-      <div class="more" id="more" inert>
-      </div>
+      <div class="say" id="more" inert></div>
     </div>
     <div class="scene" id="scene">
       <canvas id="stack" role="img" aria-label="Four layers on top of each other: Linux, database, server, and your app on top"></canvas>
       <svg id="lines" aria-hidden="true"></svg>
       <button class="play" id="deploy">Deploy</button>
-      <p class="hint" id="hint" role="status" hidden></p>
-      <div class="names" id="names">
-      </div>
+      <div class="names" id="names"></div>
     </div>
-  </section>
-
-  <section class="band" id="demos">
-    <h2>Four apps, no servers</h2>
-    <p>Each one is a real app with a server, a database and Linux, published as plain files.</p>
-    <div class="tv">
-      <a class="screen" id="screen" href="demo/" target="_blank"><img alt="" width="1280" height="800"><canvas aria-hidden="true"></canvas></a>
-      <ul class="channels" id="channels">
-        <li>
-          <button aria-pressed="true" data-image="dispatch" data-href="demo/" data-alt="A map of a city with four delivery vans and their routes"><b>Deliveries</b><span>Python plans the routes of four vans while they drive. Click the map to send a parcel.</span></button>
-          <a class="do" href="demo/" target="_blank">Open</a>
-        </li>
-        <li>
-          <button aria-pressed="false" data-image="countersign" data-href="countersign/" data-alt="Four windows, each with another person signed in to an app for expenses"><b>Expense approvals</b><span>Four people signed in at once, with roles, 40,000 expenses and an audit log.</span></button>
-          <a class="do" href="countersign/" target="_blank">Open</a>
-        </li>
-        <li>
-          <button aria-pressed="false" data-image="claude-code" data-href="https://github.com/iandraves/fullstatic/tree/main/examples/claude-code" data-alt="Claude Code writes a file in a terminal in the browser"><b>Claude Code</b><span>The coding agent, in a Linux of its own. Bring your API key.</span></button>
-          <a class="do" href="https://github.com/iandraves/fullstatic/tree/main/examples/claude-code">See how</a>
-        </li>
-        <li>
-          <button aria-pressed="false" data-image="opencode" data-href="https://github.com/iandraves/fullstatic/tree/main/examples/opencode" data-alt="opencode in a terminal in the browser"><b>opencode</b><span>Another agent, unchanged. It is installed with one line in the Linuxfile.</span></button>
-          <a class="do" href="https://github.com/iandraves/fullstatic/tree/main/examples/opencode">See how</a>
-        </li>
-      </ul>
-    </div>
-    <p class="note">In the pictures of the two agents, a stand-in answered instead of the model.</p>
   </section>
 
   <section class="band">
     <h2>The server moves into the page</h2>
-    <p>Most web apps need a server that somebody pays for and looks after. fullstatic puts it inside the page, so all you publish is a folder of files.</p>
+    <p>Usually the page is a guest that asks a far-away server for everything. With fullstatic the page brings the server along. A request takes 0.2 ms instead of a trip around the world, a million visitors need no more servers than one, and there is nothing to go down but a file host.</p>
     <div class="switch" id="switch" role="group" aria-label="Compare">
       <button data-to="usual" aria-pressed="true">The usual way</button>
       <button data-to="inside" aria-pressed="false">With fullstatic</button>
@@ -100,7 +72,6 @@
       <tbody>
         <tr><th scope="row">Runs</th><td>On servers you rent</td><td>In each visitor's browser</td></tr>
         <tr><th scope="row">You pay for</th><td>Servers and a database</td><td>Only file hosting</td></tr>
-        <tr><th scope="row">A request</th><td>A trip over the network</td><td>0.2 ms, inside the tab</td></tr>
         <tr><th scope="row">Offline</th><td>Stops working</td><td>Works after the first visit</td></tr>
         <tr><th scope="row">Data</th><td>One database for everybody</td><td>One database for each visitor</td></tr>
       </tbody>
@@ -108,135 +79,71 @@
     <p class="note">When people have to share data, run the same app on one server of your own with <code>fullstatic start</code>.</p>
   </section>
 
+  <section class="band" id="demos">
+    <h2>Real apps, plain files</h2>
+    <p>Each one has a server, a database and Linux, and each one is a folder on GitHub Pages.</p>
+    <div class="tv">
+      <a class="screen" id="screen" href="demo/" target="_blank"><img alt="" width="1280" height="800"><canvas aria-hidden="true"></canvas></a>
+      <ul class="channels" id="channels">
+        <li><button aria-pressed="true" data-image="machine" data-href="demo/" data-alt="Mountains at sunset, the C program that paints them, and a terminal"><b>A whole computer</b><span>Change a C program while it runs. Break the machine: a new one takes over.</span></button></li>
+        <li><button aria-pressed="false" data-image="claude-code" data-href="demo/?run=claude" data-alt="Claude Code in a terminal in the browser"><b>Claude Code</b><span>Your browser gets it from npm. It can change the program behind it.</span></button></li>
+        <li><button aria-pressed="false" data-image="opencode" data-href="opencode/" data-alt="opencode in a terminal in the browser"><b>opencode</b><span>Another coding agent, saved while it was running. A 157 MB download.</span></button></li>
+        <li><button aria-pressed="false" data-image="countersign" data-href="countersign/" data-alt="Three desks with expenses to sign, and an audit log below"><b>Expense approvals</b><span>Four people signed in at once, with roles, signatures and an audit log.</span></button></li>
+      </ul>
+    </div>
+  </section>
+
   <section class="band" id="fast">
-    <h2>Open again in 29 ms</h2>
-    <p>A screen shows 60 pictures a second. On a later visit, the second one already has your page, and by the fourth the server and the database have answered.</p>
-    <ol class="frames" id="frames">
-      <li><div><canvas></canvas><canvas></canvas></div><b>0 ms</b>You open the page</li>
-      <li><div><canvas></canvas><canvas></canvas></div><b>17 ms</b></li>
-      <li><div><canvas></canvas><canvas></canvas></div><b>33 ms</b>The page is there</li>
-      <li><div><canvas></canvas><canvas></canvas></div><b>50 ms</b></li>
-      <li><div><canvas></canvas><canvas></canvas></div><b>67 ms</b>The data is there</li>
-    </ol>
-    <dl class="facts">
-      <div><dt>until the page shows</dt><dd>29 ms</dd></div>
-      <div><dt>until the server and the database have answered</dt><dd>63 ms</dd></div>
-      <div><dt>for each request with a query after that</dt><dd>0.2 ms</dd></div>
-    </dl>
+    <h2>Ready before you look</h2>
+    <p>On a later visit the page shows after 29 ms, and by 63 ms the server and the database have answered. A blink takes 100.</p>
+    <div class="signal" id="signal">
+      <canvas role="img" aria-label="A strip of static that turns into a clear signal at 63 milliseconds"></canvas>
+      <ol>
+        <li style="--at: 0"><b>0</b>You open the page</li>
+        <li style="--at: 29"><b>29 ms</b>The page shows</li>
+        <li style="--at: 63"><b>63 ms</b>The database has answered</li>
+      </ol>
+    </div>
     <p class="note">Measured on an idle laptop, in Chromium. Linux wakes up in the background meanwhile. Run <a href="https://github.com/iandraves/fullstatic/blob/main/bench/run.mjs">the benchmark</a> to measure your own.</p>
   </section>
 
   <section class="band" id="start">
-    <h2>Get started</h2>
-    <p>You need Node 24.20 or newer. The starter app has a server, a database and Linux already working.</p>
-    <ol class="steps">
-      <li>
-        <h3>Create an app</h3>
-        <p>Open the address it prints. The page reloads when you change a file.</p>
-        <div class="code three first">
-          <header>
-            <span>Terminal</span>
-            <button class="copy">Copy</button>
-          </header>
-          <div class="panes">
-            <pre tabindex="0" data-lang="sh">npx https://iandraves.github.io/fullstatic/cli init my-app
-cd my-app
-npm install
-npm run dev</pre>
-            <pre tabindex="0" class="out" data-lang="out">✓ Created my-app with 12 files.
-
-✓ my-app is ready in 22 ms:
-  http://localhost:4321/</pre>
-            <pre tabindex="0" class="out"><span class="t-f">server.js</span>    the server
-<span class="t-f">public/</span>      the pages
-<span class="t-f">migrations/</span>  the tables
-<span class="t-f">Linuxfile</span>    the machine</pre>
-          </div>
-        </div>
-      </li>
-      <li>
-        <h3>Write it like any other app</h3>
-        <p>These are the files of the delivery demo. Choose one to see what it does.</p>
-        <div class="code pair" id="files">
-          <header>
-            <div class="tabs" role="tablist" aria-label="Files of the example" id="tabs">
-            </div>
-            <button class="copy">Copy</button>
-          </header>
-          <div class="panes">
-            <pre tabindex="0" id="file" role="tabpanel"></pre>
-            <div class="result" id="result">
-            </div>
-          </div>
-        </div>
-      </li>
-      <li>
-        <h3>Publish the folder</h3>
-        <p>Upload <code>dist/</code> to any file host. For GitHub Pages, the starter app includes the workflow: turn Pages on once, then push.</p>
-        <div class="code three">
-          <header>
-            <span>Terminal</span>
-            <button class="copy">Copy</button>
-          </header>
-          <div class="panes">
-            <pre tabindex="0" data-lang="sh">npm run build
-npm run preview</pre>
-            <pre tabindex="0" class="out" data-lang="out">✓ Built my-app in 1.2 s:
-  dist/, 15.4 MB
-  (13.0 MB is Linux, loaded in the background)</pre>
-            <pre tabindex="0" class="out"><span class="t-f">index.html</span>
-<span class="t-f">404.html</span>
-<span class="t-f">fullstatic-sw.js</span>
-<span class="t-f">_fullstatic/</span></pre>
-          </div>
-        </div>
-      </li>
-    </ol>
+    <h2>Start with your agent</h2>
+    <p>New apps come with instructions for coding agents, so Claude Code, Codex, Cursor and others know what to do. Paste this, and end it with your idea.</p>
+    <div class="code prompt">
+      <pre tabindex="0">Make a new app with fullstatic: run <b>npx https://iandraves.github.io/fullstatic/cli init my-app</b>, and read my-app/AGENTS.md before you write any code. Then build this: </pre>
+      <button class="copy">Copy</button>
+    </div>
+    <div class="samples" id="samples"></div>
+    <div class="code hand">
+      <pre tabindex="0" data-lang="sh">npx https://iandraves.github.io/fullstatic/cli init my-app
+cd my-app && npm install
+npm run dev     # opens it, and reloads as you type
+npm run build   # dist/ is all you publish</pre>
+      <button class="copy">Copy</button>
+    </div>
+    <p class="note">You need Node 24.20 or newer. The starter app publishes itself to GitHub Pages when you push.</p>
   </section>
 
   <section class="band">
     <h2>Where it fits</h2>
     <div class="fit">
       <div>
-        <h3>Good for</h3>
-        <ul class="yes">
-          <li>
-            <b>One person's data</b>
-            Analysis, finance, notes, design
-          </li>
-          <li>
-            <b>Demos and training</b>
-            Software with many roles, such as <a href="countersign/" target="_blank">this approval app</a>, ready at once
-          </li>
-          <li>
-            <b>Private tools</b>
-            For data that must not leave the device
-          </li>
-          <li>
-            <b>Work without a network</b>
-            Planes, field work, bad connections
-          </li>
-          <li>
-            <b>Apps that agents build</b>
-            Published as plain files
-          </li>
+        <h3>Clear signal</h3>
+        <ul>
+          <li><b>One person's data</b> Analysis, finance, notes, design</li>
+          <li><b>Demos and training</b> Software with many roles, such as <a href="countersign/" target="_blank">this approval app</a>, ready at once</li>
+          <li><b>Private tools</b> For data that must not leave the device</li>
+          <li><b>Work without a network</b> Planes, field work, bad connections</li>
+          <li><b>Apps that agents build</b> Published as plain files, with nothing to operate</li>
         </ul>
       </div>
-      <div>
-        <h3>Not for</h3>
-        <ul class="no">
-          <li>
-            <b>Data that visitors share</b>
-            Each person has their own database, unless you run the app on a server
-          </li>
-          <li>
-            <b>Secrets</b>
-            Visitors can read everything in the app
-          </li>
-          <li>
-            <b>Jobs in the night</b>
-            Nothing runs while the page is closed
-          </li>
+      <div class="no">
+        <h3>No signal</h3>
+        <ul>
+          <li><b>Data that visitors share</b> Each person has their own database, unless you run the app on a server</li>
+          <li><b>Secrets</b> Visitors can read everything in the app</li>
+          <li><b>Jobs in the night</b> Nothing runs while the page is closed</li>
         </ul>
       </div>
     </div>
@@ -245,24 +152,24 @@ npm run preview</pre>
   <section class="band">
     <h2>Documentation</h2>
     <nav class="docs" aria-label="Documentation">
-      <a href="docs.html#server"><code data-lang="js">sql`select * from notes`</code><h3>Server API</h3><span>Queries, files, Linux commands, live updates, accounts and tests</span></a>
-      <a href="docs.html#linuxfile"><code data-lang="dockerfile">RUN apk add --no-cache git</code><h3>Linuxfile</h3><span>Describe the Linux machine and what is installed on it</span></a>
-      <a href="docs.html#cli"><code data-lang="sh">npx fullstatic dev</code><h3>Command line</h3><span>Every command, option and setting</span></a>
-      <a href="docs.html#deploying"><code data-lang="sh">npm run build</code><h3>Deploying</h3><span>GitHub Pages, other file hosts, or your own server</span></a>
-      <a href="docs.html#how-it-works"><code data-lang="js">fetch("/api/notes")</code><h3>How it works</h3><span>What runs where, storage, several tabs and offline use</span></a>
-      <a href="docs.html#security-and-limits"><code data-lang="js">// everybody can read this</code><h3>Security and limits</h3><span>Read this before you decide whether it fits</span></a>
+      <a href="docs.html#server"><h3>Server</h3><span>Queries, files, Linux commands, live updates, accounts and tests</span></a>
+      <a href="docs.html#linuxfile"><h3>Linuxfile</h3><span>Describe the machine and what is installed on it</span></a>
+      <a href="docs.html#cli"><h3>Command line</h3><span>Every command, option and setting</span></a>
+      <a href="docs.html#deploying"><h3>Deploying</h3><span>GitHub Pages, other file hosts, or your own server</span></a>
+      <a href="docs.html#how-it-works"><h3>How it works</h3><span>What runs where, storage, several tabs and offline use</span></a>
+      <a href="docs.html#security-and-limits"><h3>Limits</h3><span>Read this before you decide whether it fits</span></a>
     </nav>
+    <p class="note">For agents: <a href="llms.txt">all of it as one plain text file</a>.</p>
   </section>
 </main>
-<footer class="foot">
-  <div>
-    <p>fullstatic, MIT licensed</p>
+<footer class="end">
+  <canvas id="mark" aria-hidden="true"></canvas>
+  <nav aria-label="Links">
     <a href="#start">Get started</a>
     <a href="docs.html">Docs</a>
-    <a href="docs.html#security-and-limits">Security and limits</a>
     <a href="https://github.com/iandraves/fullstatic">GitHub</a>
-  </div>
-  <canvas id="mark" aria-hidden="true"></canvas>
+    <a href="https://github.com/iandraves/fullstatic/blob/main/LICENSE">MIT licensed</a>
+  </nav>
 </footer>
 <script type="module" src="page.js"></script>
 </body>

@@ -7,7 +7,7 @@ const f = (n) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 const common = `#version 300 es
 precision highp float;
 uniform vec3 uSlab[4], uEye, uBase;
-uniform float uDim, uGone, uGrain;
+uniform float uDim;
 const vec3 LAMP = vec3(-0.42, 0.80, 0.43);
 
 float soft(float a, float s) { return 0.5 + 0.5 * a / sqrt(s * s + a * a); }
@@ -43,15 +43,6 @@ vec3 metal(vec3 p, vec3 n) {
 vec3 finish(vec3 c) { return pow(clamp(c * uDim, 0.0, 1.0), vec3(1.0 / 2.2)); }
 `;
 
-/** For fragments: a slab that goes away falls apart into grains. */
-const falling = `
-void fall() {
-  vec2 q = fract(floor(gl_FragCoord.xy / uGrain) * vec2(0.1031, 0.1130));
-  q += dot(q, q.yx + 33.33);
-  if (fract((q.x + q.y) * q.x) < uGone) discard;
-}
-`;
-
 /** Every program: its vertex shader and its fragment shader. */
 export const SHADERS = {
   slab: [
@@ -66,12 +57,11 @@ void main() {
   n = aNor;
   gl_Position = uVP * vec4(p, 1.0);
 }`,
-    `${common}${falling}
+    `${common}
 in vec3 p, n;
 out vec4 o;
 
 void main() {
-  fall();
   o = vec4(finish(metal(p, normalize(n))), 1.0);
 }`,
   ],
@@ -80,33 +70,22 @@ void main() {
     `${common}
 uniform mat4 uVP;
 uniform vec3 uAt;
-uniform float uRise;
 in vec3 aPos, aNor;
-in vec4 aRect;
-in float aHigh;
-in vec4 aColor;
-out vec3 p, n;
+out vec3 p;
 out vec2 uv;
-flat out vec4 color;
 
-// Boxes on the screen rise out of it, from left to right.
 void main() {
-  float rise = 1.0 - pow(1.0 - clamp(uRise * 1.7 - aRect.x * 0.7, 0.0, 1.0), 3.0);
-  uv = aRect.xy + (aPos.xz + 0.5) * aRect.zw;
-  n = aNor;
-  color = aColor;
-  p = uAt + vec3((uv.x - 0.5) * ${f(SCREEN.w)}, ${f(SLAB.h / 2 + 0.002)} + aPos.y * aHigh * rise, (uv.y - 0.5) * ${f(SCREEN.d)});
-  uv = mix(aRect.xy + aRect.zw * 0.5, uv, 0.995);
+  uv = aPos.xz + 0.5;
+  p = uAt + vec3(aPos.x * ${f(SCREEN.w)}, ${f(SLAB.h / 2 + 0.002)}, aPos.z * ${f(SCREEN.d)});
   gl_Position = uVP * vec4(p, 1.0);
 }`,
-    `${common}${falling}
+    `${common}
 uniform sampler2D uTex;
 uniform vec3 uAt;
 uniform float uTime, uTune, uSeed, uKey;
 uniform vec2 uGrid;
-in vec3 p, n;
+in vec3 p;
 in vec2 uv;
-flat in vec4 color;
 out vec4 o;
 
 float hash(vec3 q) {
@@ -147,7 +126,6 @@ vec3 tuning() {
 }
 
 void main() {
-  fall();
   float shade = mix(0.42, 1.0, light(p).y);
   if (uKey > 0.0) {
     // The shadow of the key: dark right beside it, and longer away from the lamp the higher it stands.
@@ -156,9 +134,7 @@ void main() {
     shade *= 1.0 - 0.8 * cover(q + LAMP.xz / LAMP.y * uKey * 0.8, box, 0.02 + uKey * 0.22);
     shade *= 1.0 - 0.85 * cover(q, box, 0.02);
   }
-  // The sides of the boxes are darker than their tops.
-  float side = n.y > 0.5 ? 1.0 : n.z > 0.5 ? 0.74 : 0.58;
-  vec3 c = uTune < 1.0 ? tuning() : mix(texture(uTex, uv).rgb, color.rgb, color.a) * side;
+  vec3 c = uTune < 1.0 ? tuning() : texture(uTex, uv).rgb;
 
   // A thin frame, and round corners
   vec2 e = abs(uv - 0.5) * vec2(${f(SCREEN.w)}, ${f(SCREEN.d)}) - vec2(${f(SCREEN.w / 2)}, ${f(SCREEN.d / 2)}) + ${f(ROUND - MARGIN)};

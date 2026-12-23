@@ -1,25 +1,16 @@
 // The shapes of the scene, as triangles: x, y, z and the direction the surface faces, for each corner.
 
 /** A slab: its width, depth and height, and the radius of its corners */
-export const SLAB = { w: 3, d: 2, h: 0.055 }, ROUND = 0.09;
+export const SLAB = { w: 3, d: 2, h: 0.055 }, ROUND = 0.03;
 /** The screen on top of it, inside a thin frame */
 export const MARGIN = 0.014, SCREEN = { w: SLAB.w - 2 * MARGIN, d: SLAB.d - 2 * MARGIN };
 /** The size that pictures for it are drawn at */
 export const PICTURE = { w: 800, h: 531 };
 /** The key on the top slab that starts everything */
-export const KEY = { w: 1.16, d: 0.46, h: 0.13, round: 0.1 };
+export const KEY = { w: 1.5, d: 0.595, h: 0.14, round: 0.035 };
 
-/** A box from 0 to 1 in height, without its bottom. */
-export const cube = (() => {
-  const v = [], h = 0.5;
-  const face = (n, a, b, c, d) => { for (const q of [a, b, c, a, c, d]) v.push(...q, ...n); };
-  face([0, 1, 0], [-h, 1, -h], [-h, 1, h], [h, 1, h], [h, 1, -h]);
-  face([0, 0, 1], [-h, 0, h], [h, 0, h], [h, 1, h], [-h, 1, h]);
-  face([1, 0, 0], [h, 0, h], [h, 0, -h], [h, 1, -h], [h, 1, h]);
-  face([-1, 0, 0], [-h, 0, -h], [-h, 0, h], [-h, 1, h], [-h, 1, -h]);
-  face([0, 0, -1], [h, 0, -h], [-h, 0, -h], [-h, 1, -h], [h, 1, -h]);
-  return new Float32Array(v);
-})();
+/** A flat square, from -0.5 to 0.5. */
+export const plane = new Float32Array([[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]].flatMap(([x, z]) => [x / 2, 0, z / 2, 0, 1, 0]));
 
 /** A solid block with round corners and edges. "bevel" is the radius of its edges. */
 export function block({ w, d, h }, round, bevel) {

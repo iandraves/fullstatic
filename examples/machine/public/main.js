@@ -9,6 +9,8 @@ const state = (text, bad = false) => {
   $("state").textContent = text;
   $("state").classList.toggle("bad", bad);
 };
+/** The name of this page, to tell its own changes from those of others. */
+const me = crypto.randomUUID();
 let version = 1, newest = 1, gone = false, view;
 
 // ── The program ──
@@ -22,7 +24,7 @@ async function compile(text) {
   while (next !== undefined) {
     const body = next;
     next = undefined;
-    done(await (await fetch("/api/program", { method: "PUT", body })).json());
+    done(await (await fetch("/api/program", { method: "PUT", body, headers: { "x-page": me } })).json());
   }
   busy = false;
 }
@@ -76,11 +78,11 @@ async function shared() {
 let quiet = 0;
 setInterval(async () => {
   if (document.hidden) return;
-  const still = performance.now() - seen.at > 1200;
+  const still = performance.now() - seen.at > 2500;
   lost(gone || still);
   if (gone || !still) return quiet = 0;
   if (!running()) void watch("/api/picture");
-  if (seen.at && ++quiet === 12) await fetch("/api/heal", { method: "POST" });
+  if (seen.at && ++quiet === 8) await fetch("/api/heal", { method: "POST" });
 }, 250);
 document.addEventListener("visibilitychange", () => document.hidden ? stop() : watch("/api/picture"));
 
@@ -95,7 +97,8 @@ $("picture").onpointermove = async (e) => {
 $("picture").onpointerleave = () => fetch("/api/pointer", { method: "PUT", body: "0 0" });
 
 listen("/api/events", {
-  program({ code: text, ...result }) {
+  program({ code: text, from, ...result }) {
+    if (from === me) return;
     code.text = text;
     done(result);
   },

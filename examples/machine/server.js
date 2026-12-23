@@ -52,9 +52,12 @@ export default {
   async fetch(request) {
     const { pathname } = new URL(request.url), { method } = request;
 
-    if (pathname === "/api/program") return Response.json(method === "PUT"
-      ? await compile(await request.text())
-      : { code, version: newest()?.id ?? 1 });
+    if (pathname === "/api/program") {
+      if (method !== "PUT") return Response.json({ code, version: newest()?.id ?? 1 });
+      const result = await compile(await request.text());
+      if (!result.error) publish("program", { code, ...result, from: request.headers.get("x-page") });
+      return Response.json(result);
+    }
     if (pathname.startsWith("/api/versions/"))
       return Response.json(sql.one`select * from versions where id = ${pathname.split("/").pop()}` ?? {});
 

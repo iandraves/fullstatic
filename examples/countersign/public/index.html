@@ -2,28 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Countersign: a company in a browser tab</title>
-<meta name="description" content="A full-stack app with logins, roles, SQL and Linux that runs entirely in your browser, from a static host.">
-<link rel="stylesheet" href="/theme.css">
+<meta name="description" content="An expense app with logins, roles, SQL and Linux that runs entirely in your browser, from plain files.">
+<link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/stage.css">
 </head>
 <body>
-<aside>
-  <h1>This company has no server.</h1>
-  <p>Four people are signed in to one spend-approval app. Its server, its database of 40,000 expenses and a real Linux machine are all running inside this tab. The site itself is a folder of static files.</p>
-  <div class="moves">
-    <button data-move="submit"><b>File a $4,800 expense</b><span>As Maya. Watch Theo's window.</span></button>
-    <button data-move="cheat"><b>Try to cheat</b><span>Maya signs her own expense.</span></button>
-    <button data-move="sign"><b>Sign it properly</b><span>Theo approves, Priya countersigns and pays.</span></button>
-    <button data-move="close"><b>Close the month</b><span>A Python job, on Linux.</span></button>
-    <button data-move="load"><b>Send 5,000 requests</b><span>Signed-in queries through the whole stack.</span></button>
-    <button data-move="crash"><b>Crash the server</b><span>Then see what survived.</span></button>
-  </div>
-  <div id="wire" role="log" aria-label="What happened"></div>
-  <footer><span id="facts"></span><button id="look">Look inside</button></footer>
-</aside>
-<main id="stage"></main>
+<header>
+  <h1>This company has no server</h1>
+  <p>Four people are signed in to one expense app. Its server, 40,000 expenses and a Linux run inside this tab. Use any desk, or press the steps.</p>
+</header>
+<div id="moves" role="group" aria-label="Steps">
+  <button data-move="submit"><b>File $4,800</b><span>as Maya</span></button>
+  <button data-move="cheat"><b>Try to cheat</b><span>Maya signs her own</span></button>
+  <button data-move="sign"><b>Sign it</b><span>Theo, then Priya</span></button>
+  <button data-move="close"><b>Close the month</b><span>Python on Linux</span></button>
+  <button data-move="load"><b>5,000 requests</b><span>through the whole stack</span></button>
+  <button data-move="crash"><b>Crash the server</b><span>see what survives</span></button>
+</div>
+<nav id="desks" aria-label="Desks"></nav>
+<main id="stage">
+  <section id="output" aria-label="Output">
+    <div id="wire" role="log"></div>
+    <footer id="facts"></footer>
+  </section>
+</main>
 <script type="module" src="/stage.js"></script>
 </body>
 </html>

@@ -35,7 +35,23 @@ CMD python3 -m http.server 8000 -d /app   # already listening when the machine r
 EXPOSE 8000
 ```
 
-`HEALTHCHECK` can do more than check. Its command runs before the machine is saved, so what it warms up stays warm. The [opencode example](../examples/opencode/Linuxfile) sends its server a first message that way.
+`HEALTHCHECK` can do more than check. Its command runs before the machine is saved, so what it warms up stays warm.
+
+Programs in a terminal can be saved running as well. Start them in `tmux`, and have the terminal of the page [join them](server.md#terminal):
+
+```dockerfile
+RUN apk add --no-cache tmux
+CMD tmux new-session -s main -x 120 -y 36 -d opencode && sleep infinity
+HEALTHCHECK CMD tmux capture-pane -p -t main | grep -q commands
+```
+
+```js
+terminal(request, { command: "tmux new-session -A -s main opencode" })
+```
+
+The [opencode example](../examples/opencode) does this. opencode takes half a minute to start in a browser, and is on the screen in three seconds.
+
+Before you publish a program that is saved running, look at what it does when nobody uses it: `npx fullstatic sh top`. What keeps working there works in every visitor's browser, and makes the download larger.
 
 Do slow preparation in a `RUN` step too, such as compiling Python files with `python3 -m compileall`.
 
@@ -63,7 +79,7 @@ Programs reach the app's own server at `http://app`:
 curl http://app/api/parcels
 ```
 
-That is also the way to give one program access to one site: let it call `http://app/…`, and send the request on with `fetch()` in `server.js`. The [Claude Code example](../examples/claude-code/server.js) does that, and adds an API key that Linux never sees.
+That is also the way to give one program access to one site: let it call `http://app/…`, and send the request on with `fetch()` in `server.js`. The [machine example](../examples/machine/agents.js) does that: it adds an API key that Linux never sees, and gets programs from npm while the page is open.
 
 ## Network
 

@@ -17,6 +17,7 @@ function show(width, height, bytes, from) {
     data[i + 2] = bytes[k++];
   }
   pen.putImageData(image, 0, 0);
+  if (!seen.count) document.body.classList.add("on");
   seen.count++;
   seen.at = performance.now();
 }

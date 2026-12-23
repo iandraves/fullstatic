@@ -1,11 +1,11 @@
 FROM alpine
 MEMORY 1024
 # The second half leaves out manuals and libraries that nothing here needs: visitors download this.
-RUN apk add --no-cache bash git htop libstdc++ musl-dev python3 ripgrep tcc tcc-libs-static vim \
+RUN apk add --no-cache bash git htop libstdc++ musl-dev tcc tcc-libs-static vim \
   && cd /usr/share/vim/vim92 && rm -rf doc lang spell tutor \
-  && cd /usr/lib/python3.14 && rm -rf ensurepip idlelib pydoc_data tkinter turtledemo \
   && rm -rf /usr/lib/libc.a /usr/libexec/git-core/git-http-push /usr/libexec/git-core/git-sh-i18n--envsubst
 COPY bin/ /usr/local/bin/
 COPY home/ /root/
-RUN ln -s /root/.claude/CLAUDE.md /root/.config/opencode/AGENTS.md
+# With this folder and the lock file next to it, opencode does not install a package for plugins at its first start.
+RUN ln -s /root/.claude/CLAUDE.md /root/.config/opencode/AGENTS.md && mkdir /root/.config/opencode/node_modules
 WORKDIR /data

@@ -195,6 +195,7 @@ const routes: [method: string, path: RegExp, handler: (r: {
       {
         ...e,
         actions: actions(user, e),
+        needs: e.cents > LIMIT ? ["approve", "countersign"] : ["approve"],
         signatures: sql`select s.action, s.at, p.name from signatures s join people p on p.id = s.person_id where s.expense_id = ${id} order by s.at`,
       }
     );

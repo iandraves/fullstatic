@@ -5,7 +5,7 @@ You need [Node](https://nodejs.org) 24.20 or newer, and a Chromium for the brows
 ```sh
 npm ci
 npm run build                   # builds dist/, which everything below uses
-npm run dev examples/dispatch   # an example, in your browser
+npm run dev examples/machine    # an example, in your browser
 npm test                        # everything
 ```
 
@@ -13,7 +13,7 @@ If you have no Chrome or Chromium, run `npx playwright-core install chromium-hea
 
 | | |
 | --- | --- |
-| `npm run test:node` | The runtime, the Linuxfile, the command line and the two demos, on Node |
+| `npm run test:node` | The runtime, the Linuxfile, the command line and the examples, on Node |
 | `npm run test:browser` | The browser runtime, new versions, crashes and recovery, and apps that deploy apps |
 | `npm run test:site` | The website: Deploy, every layer, offline use and small screens |
 | `npm run typecheck` | |

@@ -1,4 +1,4 @@
-// Builds the website into site/dist/: the page, the docs, the package, and two examples as live demos.
+// Builds the website into site/dist/: the page, the docs, the package, and three examples as live demos.
 // `npm run site` builds it and serves it under a path, as GitHub Pages does.
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
@@ -7,19 +7,25 @@ import { fileURLToPath } from "node:url";
 import { docs, GITHUB } from "./docs.mjs";
 
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
-const out = "site/dist", demo = "examples/dispatch";
-const FILES = ["home.css", "site.css", "docs.css", "docs.js", "static.png"];
-/** The samples on the page are the demo's own files. */
-const SAMPLES = ["server.js", "Linuxfile", "public/main.js", "migrations/001_parcels.sql", "jobs/plan.py"];
+const out = "site/dist", DEMOS = { machine: "demo", opencode: "opencode", countersign: "countersign" };
+const FILES = ["home.css", "site.css", "docs.css", "docs.js", "static.png", "fullstatic.woff2", "icon.svg"];
 mkdirSync(out, { recursive: true });
 
-for (const [dir, name] of [[demo, "demo"], ["examples/countersign", "countersign"]]) {
+// "page" as an argument leaves out what takes long, for work on the page itself.
+const all = !process.argv.includes("page");
+if (all) for (const [example, name] of Object.entries(DEMOS)) {
   const target = fileURLToPath(new URL(`dist/${name}`, import.meta.url));
-  execFileSync(process.execPath, ["dist/cli.js", "build", "--dir", dir, "--out", target], { stdio: "inherit" });
+  execFileSync(process.execPath, ["dist/cli.js", "build", "--dir", `examples/${example}`, "--out", target], { stdio: "inherit" });
 }
+// The large files of the first demo, under the addresses that it loads them from. The page fetches them ahead of time.
+const { version } = JSON.parse(/id="fullstatic">(.*?)<\/script>/.exec(readFileSync(`${out}/demo/index.html`, "utf8"))[1]);
+const large = readdirSync(`${out}/demo/_fullstatic`).filter((f) => /^(linux\.\d+|unkernel\.wasm|sqlite3\.wasm)\.gz$/.test(f));
+writeFileSync(`${out}/files.json`, JSON.stringify(large.map((f) => `_fullstatic/${f}?v=${version}`)));
 // The package itself, so that `npx https://…/cli` works.
-const [{ filename }] = JSON.parse(execFileSync("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", out], { encoding: "utf8" }));
-renameSync(`${out}/${filename}`, `${out}/cli`);
+if (all) {
+  const [{ filename }] = JSON.parse(execFileSync("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", out], { encoding: "utf8" }));
+  renameSync(`${out}/${filename}`, `${out}/cli`);
+}
 
 const common = { outdir: out, minify: true, format: "esm", target: "es2024", logLevel: "warning" };
 await build({ ...common, entryPoints: ["site/page.js"], bundle: true, external: ["./terminal.js"] });
@@ -27,10 +33,10 @@ await build({ ...common, entryPoints: ["dist/terminal.js"] });
 
 for (const f of FILES) cpSync(`site/${f}`, `${out}/${f}`);
 cpSync("site/pictures", `${out}/pictures`, { recursive: true });
-for (const f of SAMPLES) cpSync(`${demo}/${f}`, `${out}/example/${f}`);
+cpSync("llms.txt", `${out}/llms.txt`);
 writeFileSync(`${out}/index.html`, readFileSync("site/index.html", "utf8").replaceAll("%GITHUB%", GITHUB));
 writeFileSync(`${out}/docs.html`, docs());
 
-const offline = ["./", "docs.html", "page.js", "terminal.js", ...FILES, ...SAMPLES.map((f) => `example/${f}`), ...readdirSync("site/pictures").map((f) => `pictures/${f}`)];
+const offline = ["./", "docs.html", "page.js", "terminal.js", ...FILES, "llms.txt", ...readdirSync("site/pictures").map((f) => `pictures/${f}`)];
 const worker = readFileSync("site/sw.js", "utf8").replace("const FILES = [];", `const FILES = ${JSON.stringify(offline)};`);
 writeFileSync(`${out}/sw.js`, worker);

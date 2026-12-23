@@ -31,15 +31,17 @@ test("four people, one app, no server", { timeout: 60_000 }, async () => {
   const stage = await (await page.waitForSelector("iframe")).contentFrame();
   const who = async (name) => (await stage.waitForSelector(`iframe[src*="${name}"]`)).contentFrame();
   const [maya, theo, sam] = await Promise.all(["maya", "theo", "sam"].map(who));
-  await sam.getByText("auth:sign-in").first().waitFor();
+  const log = (who, action) => sam.locator(".log").filter({ hasText: who }).filter({ hasText: action }).first().waitFor();
+  await log("Sam Whitlock", "auth:sign-in");
 
   await stage.click('[data-move="submit"]');
-  await theo.getByText("$4,800.00").first().waitFor();
+  await theo.locator(".slip").filter({ hasText: "$4,800.00" }).getByText("Sign here").waitFor();
   await stage.click('[data-move="cheat"]');
-  await sam.getByText("Maya Okafor: expenses:approve").first().waitFor();
+  await log("Maya Okafor", /expenses:approve.*cannot sign your own/);
   await stage.click('[data-move="sign"]');
-  await maya.locator("li, article, tr, div").filter({ hasText: "$4,800.00" }).getByText("Paid").first().waitFor();
-  await sam.getByText("Priya Raman: expenses:pay").first().waitFor();
+  await maya.locator(".slip").filter({ hasText: "$4,800.00" }).getByText("PAID").waitFor();
+  assert.equal(await maya.locator(".slip svg").count(), 3, "three signatures");
+  await log("Priya Raman", "expenses:pay");
   await stage.click('[data-move="close"]');
   await stage.getByText("Open the report").waitFor();
   await stage.click('[data-move="load"]');

@@ -6,13 +6,13 @@
 <title>opencode in a browser</title>
 <style>
   :root { color-scheme: dark; }
-  body { height: 100dvh; box-sizing: border-box; margin: 0; padding: 12px; background: #0a0a0a; }
+  body { height: 100dvh; margin: 0; background: #0a0a0a; }
 </style>
 </head>
 <body>
 <script type="module">
   import { terminal } from "fullstatic/terminal";
-  terminal(document.body, "/api/terminal", { theme: { background: "#0a0a0a" } }).focus();
+  terminal(document.body, "/api/terminal", { scrollback: 0, theme: { background: "#0a0a0a" } }).focus();
 </script>
 </body>
 </html>

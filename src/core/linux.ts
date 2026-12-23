@@ -74,6 +74,8 @@ export class ShellCommand implements PromiseLike<ShellResult> {
   /** Standard output, without the final newline. */
   async text(): Promise<string> { return (await this.run()).stdout.replace(/\n$/, ""); }
   async json<T = any>(): Promise<T> { return JSON.parse((await this.run()).stdout); }
+  /** Standard output as it is: a picture, an archive. */
+  async bytes(): Promise<Uint8Array<ArrayBuffer>> { return new Uint8Array(await new Response(this.stream()).arrayBuffer()); }
   /** Each line of output (stdout and stderr together) as the command prints it. */
   async *lines(): AsyncGenerator<string> {
     const { output, ended, kill } = await this.linux.stream(this.command, this.#opts);

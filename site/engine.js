@@ -1,7 +1,7 @@
-// The page's own copy of fullstatic: the app of examples/dispatch, built into demo/ and run in a hidden frame.
+// The page's own copy of fullstatic: the app of examples/machine, built into demo/ and run in a frame that lies on the top layer.
 export const APP = new URL("demo/", import.meta.url);
 
-let shell;
+export let shell;
 /** The app's page inside the shell. Its requests go to the app's server, as they would on the app's own site. */
 const page = () => shell?.contentWindow?.frames[0];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -9,7 +9,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Asks the app's server. */
 export const request = (path, init) => page().fetch(
   path.startsWith(APP.pathname) ? path : new URL(path.replace(/^\//, ""), APP),
-  init
+  init,
 );
 
 /** One of the endpoints that the inspector uses as well: status, sql, linux/start … */
@@ -19,6 +19,12 @@ export async function tool(path, body) {
   if (result.error) throw new Error(result.error);
   return result;
 }
+
+/** What the program paints right now, if it does. */
+export const picture = () => {
+  const inside = page()?.document;
+  return inside?.body?.matches(".on:not(.lost)") ? inside.getElementById("picture") : undefined;
+};
 
 /** Resolves when the app says that it is "ready" or "stopped". */
 function next(state) {
@@ -33,94 +39,87 @@ function next(state) {
   });
 }
 
-/** Waits until the server has answered a request that needs the database. Resolves with what the app draws. */
+/** Waits until the server has answered a request that needs the database. */
 async function answered() {
-  while (!page()?.document.querySelector("#total")) await wait(5);
-  const answer = await request("api/map");
+  while (page()?.document.readyState !== "complete") await wait(5);
+  const answer = await request("api/program");
   if (!answer.ok) throw new Error(await answer.text());
-  return answer.json();
-}
-
-let events;
-/** Calls back with what the app draws whenever it changes. */
-function follow(show) {
-  events?.close();
-  events = new (page().EventSource)(new URL("api/events", APP));
-  events.addEventListener("map", ({ data }) => show(JSON.parse(data)));
 }
 
 /**
- * Starts the app. Calls report(layer, state, note) as things happen: a layer is "linux", "database", "server" or "app",
- * and a state is "off", "starting", "running" or "stopped"; and show(map) whenever the app draws something else.
- * Resolves, with the time it took, once the app can be used: Linux is a larger download, and follows.
+ * Starts the app in "place". Calls report(layer, state, detail) as things happen: a layer is "linux", "database", "server" or "app",
+ * and a state is "off", "starting", "running" or "stopped". Resolves, with the time it took, once the program paints.
  */
-export async function deploy(report, show) {
+export async function deploy(report, place) {
   const start = performance.now(), ready = next("ready");
   for (const id of ["linux", "database", "server", "app"]) void report(id, "starting");
   shell?.remove();
-  shell = Object.assign(
-    document.createElement("iframe"),
-    { src: APP.href, title: "The app", tabIndex: -1, className: "engine" }
-  );
-  shell.ariaHidden = "true";
-  document.body.append(shell);
+  shell = Object.assign(document.createElement("iframe"), { src: APP.href, title: "The app, running in this tab", className: "live app" });
+  shell.inert = true;
+  place.append(shell);
   try {
     await ready;
-    show(await answered());
+    await answered();
   } catch (e) {
     shell.remove();
     throw e;
   }
-  follow(show);
   void report("database", "running");
   void report("server", "running");
-  while (!page().document.querySelector("#total").textContent.trim()) await wait(5);
-  const ms = performance.now() - start;
-  void linux(report);
+  await linux(report);
   await report("app", "running");
-  return ms;
+  return performance.now() - start;
 }
 
 let turn = 0;
-/** Resumes Linux, and tells how much of it has arrived. */
+/** Resumes Linux, tells how much of it has arrived, and waits for the program's first picture. */
 async function linux(report) {
   const mine = ++turn;
   let done = false;
-  void report("linux", "starting");
-  const started = tool("linux/start", {}).finally(() => {
-    done = true;
-  });
+  const started = tool("linux/start", {}).finally(() => { done = true; });
   void (async () => {
     while (!done && mine === turn) {
       const { linux: { received, download } } = await tool("status").catch(() => ({ linux: {} }));
-      if (!done && received < download)
-        void report("linux", "starting", `${Math.floor(received / download * 100)}% loaded`);
-      await wait(200);
+      if (!done && received < download) void report("linux", "starting", { part: received / download });
+      await wait(120);
     }
   })();
-  const failed = await started.then(() => false, () => true);
+  try {
+    await started;
+  } catch (e) {
+    void report("linux", "off", { note: navigator.onLine ? "not on this device" : "not downloaded yet" });
+    throw e;
+  }
   if (mine !== turn) return;
-  void report(
-    "linux",
-    failed ? "off" : "running",
-    failed ? navigator.onLine ? "Not on this device" : "Not downloaded yet" : undefined
-  );
+  void report("linux", "running");
+  while (!picture() && mine === turn) await wait(10);
 }
 
 /**
  * Kills the worker that the server, the database and Linux run in, and starts a new one.
- * Resolves with the time until the server answered again, and what the app draws then.
+ * Resolves with the time until the program painted again.
  */
-export async function crash(report, show) {
+export async function crash(report) {
   const start = performance.now(), ready = next("ready");
   shell.contentWindow.postMessage({ fullstatic: "restart" }, location.origin);
   await next("stopped");
-  const seen = Promise.all(["server", "database", "linux"].map((id) => report(id, "stopped")));
+  for (const id of ["app", "server", "database", "linux"]) void report(id, "stopped");
   await ready;
-  const map = await answered(), ms = performance.now() - start;
-  follow(show);
-  await seen;
-  void linux(report);
-  await Promise.all(["database", "server"].map((id) => report(id, "running")));
-  return { ms, map };
+  await answered();
+  for (const id of ["database", "server"]) void report(id, "running");
+  await linux(report);
+  const ms = performance.now() - start;
+  void report("app", "running");
+  return ms;
+}
+
+/** Brings the app's files into the browser's cache before anybody presses Deploy. */
+export async function warm() {
+  const { connection: net, deviceMemory = 8 } = navigator;
+  if (net?.saveData || deviceMemory <= 4 || (net?.downlink ?? 10) < 5) return;
+  const files = await fetch(new URL("files.json", import.meta.url)).then((r) => r.json(), () => []);
+  for (const file of files) {
+    if (shell) return;
+    await fetch(new URL(file, APP), { priority: "low" }).then((r) => r.arrayBuffer(), () => {});
+  }
 }
