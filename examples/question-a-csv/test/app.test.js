@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { createApp } from "fullstatic/test";
 import { look } from "../public/sql.js";
@@ -182,4 +185,18 @@ test("every column shows what is in it, whatever it is called", async (t) => {
   assert.deepEqual(rows.date, [["2025-01-01", 1], ["2025-01-02", 1], ["2025-01-09", 1]]);
   assert.deepEqual(rows.month.map((r) => r[0]), ["2024-01", "2025-02", "2025-03"]);
   assert.deepEqual(rows.note, [["x", 2]]);
+});
+
+test("tables from before columns had a picture get theirs", async (t) => {
+  const data = mkdtempSync(join(tmpdir(), "csv-"));
+  t.after(() => rmSync(data, { recursive: true, force: true }));
+  const columns = async (app) => (await (await app.fetch("/api/state")).json()).tables[0].columns;
+  let app = await createApp(undefined, { data });
+  const now = await columns(app);
+  app.sql`update app_tables set columns = ${JSON.stringify(now.map(({ shape, ...c }) => c))}`;
+  await app.close();
+  app = await createApp(undefined, { data });
+  assert.equal(now.length, 5);
+  assert.deepEqual(await columns(app), now);
+  await app.close();
 });
