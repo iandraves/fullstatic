@@ -1,11 +1,17 @@
 #!/bin/sh
 # Uses opencode once, the way a visitor will. What is slow the first time has then happened before the snapshot.
-sees() { for _ in $(seq 60); do tmux capture-pane -p -t main | grep -q "$1" && return; sleep 1; done; exit 1; }
+shows() { tmux capture-pane -p -t main | grep -q "$1"; }
+sees() { for _ in $(seq "$2"); do shows "$1" && return; sleep 1; done; return 1; }
 keys() { tmux send-keys -t main "$@"; sleep 1; }
+# Do something until the screen shows the result: a program that is busy may miss a key.
+until_it() { result=$1; shift; for _ in $(seq 20); do "$@"; sees "$result" 4 && return; done; exit 1; }
 
-sees commands
-keys -l hello; sees hello; keys C-u
-keys -l /connect; keys Enter; sees Anthropic; keys Escape
-sees "Ask anything"
+hello() { keys Escape; keys C-u; keys -l hello; }
+connect() { keys Escape; keys C-u; keys -l /connect; keys Enter; }
+
+sees commands 120 || exit 1
+until_it hello hello
+until_it Anthropic connect
+until_it "Ask anything" keys Escape
 # opencode gives memory back once it has nothing to do. That makes the download a quarter smaller.
 sleep 25

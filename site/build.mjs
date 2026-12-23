@@ -18,9 +18,8 @@ if (all) for (const [example, name] of Object.entries(DEMOS)) {
   execFileSync(process.execPath, ["dist/cli.js", "build", "--dir", `examples/${example}`, "--out", target], { stdio: "inherit" });
 }
 // The large files of the first demo, under the addresses that it loads them from. The page fetches them ahead of time.
-const { version } = JSON.parse(/id="fullstatic">(.*?)<\/script>/.exec(readFileSync(`${out}/demo/index.html`, "utf8"))[1]);
-const large = readdirSync(`${out}/demo/_fullstatic`).filter((f) => /^(linux\.\d+|unkernel\.wasm|sqlite3\.wasm)\.gz$/.test(f));
-writeFileSync(`${out}/files.json`, JSON.stringify(large.map((f) => `_fullstatic/${f}?v=${version}`)));
+const { version, linux: { files } } = JSON.parse(/id="fullstatic">(.*?)<\/script>/.exec(readFileSync(`${out}/demo/index.html`, "utf8"))[1]);
+writeFileSync(`${out}/files.json`, JSON.stringify([`sqlite3.wasm.gz?v=${version}`, files.kernel, files.disk, ...files.parts].map((f) => `_fullstatic/${f}`)));
 // The package itself, so that `npx https://…/cli` works.
 if (all) {
   const [{ filename }] = JSON.parse(execFileSync("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", out], { encoding: "utf8" }));

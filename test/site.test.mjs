@@ -17,7 +17,7 @@ const url = "http://localhost:4740/fullstatic/";
 const long = { timeout: 90_000 * slow };
 let server, browser;
 before(async () => {
-  execFileSync(process.execPath, [path("../site/build.mjs")], { stdio: "ignore" });
+  execFileSync(process.execPath, [path("../site/build.mjs")], { stdio: ["ignore", "ignore", "inherit"] });
   server = spawn(process.execPath, [cli, "preview", "--out", site, "--base", "/fullstatic/", "--port", "4740"], { stdio: ["ignore", "ignore", "pipe"] });
   await new Promise((r) => server.stderr.once("data", r));
   browser = await chromium.launch({ executablePath: findChromium() });
@@ -206,6 +206,17 @@ test("nothing is cut off, at any width", long, async () => {
     await fits(`docs.html#${name}`);
   }
   assert.deepEqual(problems, []);
+  await page.context().close();
+});
+
+test("the files that the page fetches ahead are the ones that the app asks for", long, async () => {
+  const { page, live } = await open(), asked = new Set();
+  const files = await page.evaluate(async () => (await fetch("files.json")).json());
+  page.context().on("request", (r) => asked.add(r.url()));
+  await page.click("#deploy");
+  await live();
+  assert.ok(files.length > 5);
+  for (const file of files) assert.ok(asked.has(`${url}demo/${file}`), file);
   await page.context().close();
 });
 
