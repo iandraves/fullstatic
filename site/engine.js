@@ -57,9 +57,12 @@ function next(state) {
 
 /** Waits until the server has answered a request that needs the database. */
 async function answered() {
-  while (page()?.document.readyState !== "complete") await wait(5);
+  // A new frame starts with an empty page, which counts as complete: the shell says when the app's own is there.
+  while (!shell.contentDocument?.documentElement.classList.contains("ready")) await wait(5);
   const answer = await request("api/runs");
-  if (!answer.ok) throw new Error(await answer.text());
+  if (answer.ok) return;
+  const text = await answer.text();
+  throw new Error(/^\s*</.test(text) ? `The app's server did not answer: HTTP ${answer.status}.` : text);
 }
 
 /**

@@ -159,6 +159,8 @@ test("a browser that refuses service workers runs all of it", long, async () => 
   context.setDefaultTimeout(30_000 * slow);
   const page = await context.newPage(), problems = [];
   page.on("pageerror", (e) => problems.push(e.message));
+  // The app's page comes long after its server is ready, as on a slow connection.
+  await page.route("**/demo/_fullstatic/frame.html*", async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
   await page.goto(url);
   await page.click("#deploy");
   await page.locator("#news", { hasText: "Started in" }).waitFor();
