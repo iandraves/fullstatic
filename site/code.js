@@ -20,6 +20,7 @@ const TYPES = words("integer text real blob int boolean string number void unkno
 const PY = words(
   "import from as def return for in if else elif not and or lambda with try except raise class True False None while print"
 );
+const C = words("#include char double else float for if int return struct void while");
 const COPY = /\$\{((?:[^{}]|\{[^{}]*\})*)\}/g;
 
 function scan(code, re, name) {
@@ -109,11 +110,16 @@ const LANG = {
     /(?<c><!--[\s\S]*?-->)|(?<s>"[^"]*")|(?<k><\/?[\w-]+|\/?>)|(?<x>[^<>"]+)|(?<p>.)/g,
     (kind) => kind === "x" ? "" : kind
   ),
-  // A shell, with what the tests print: a dot for each one that passed
-  tests: (code) => code.split("\n").flatMap((line, i) => [
+  // A shell, with the picture that the program prints
+  shell: (code) => code.split("\n").flatMap((line, i) => [
     ...i ? [["", "\n"]] : [],
-    ...line.startsWith("$") ? LANG.sh(line) : scan(line, /(?<s>\.+)|(?<x>[^.]+)/g, (kind) => kind === "x" ? "" : kind),
+    ...line.startsWith("$") ? LANG.sh(line) : LANG.html(line),
   ]),
+  c: (code) => scan(
+    code,
+    /(?<c>\/\/[^\n]*)|(?<s>"(?:\\.|[^"\\\n])*"|'[^'\n]*'|<\w+\.h>)|(?<n>\b\d[\w.]*)|(?<w>#?[A-Za-z_]\w*)|(?<x>\s+)|(?<p>.)/g,
+    (kind, t, i) => kind === "w" ? C.has(t) ? "k" : code[i + t.length] === "(" ? "f" : "" : kind === "x" ? "" : kind
+  ),
   // Rows of a table, under their names
   rows: (code) => code.split("\n").flatMap((line, i) => i ? [["", "\n"], ...LANG.out(line)] : [["f", line]]),
   // What a command prints

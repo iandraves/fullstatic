@@ -476,7 +476,7 @@ export function createScene(
   ];
   function tick(t) {
     frame = 0;
-    const loud = L.some((l) => l.tune < 1 || l.live?.moving());
+    const loud = L.some((l) => l.tune < 1);
     const dt = Math.min(0.12, (t - last) / 1e3 || 0.016);
     let busy = tweens.length > 0;
     tweens = tweens.filter((w) => w(t));
@@ -485,7 +485,7 @@ export function createScene(
     if (busy || t - last > 30) {
       time += loud && !calm.matches ? Math.min(0.05, (t - last) / 1e3 || 0) : 0;
       for (const l of L) if (l.live && l.tune > 0) {
-        const news = l.live.news();
+        const news = l.live();
         if (news) repaint(l, news);
       }
       last = t;
@@ -659,9 +659,9 @@ export function createScene(
     get wide() {
       return wide;
     },
-    /** From now on a layer paints what news() returns, unless that is nothing. It is asked again as long as moving() is true, and after wake(). */
-    live(i, live) {
-      L[i].live = live;
+    /** From now on a layer paints what news() returns, unless that is nothing. It is asked again after wake(). */
+    live(i, news) {
+      L[i].live = news;
       wake();
     },
     wake,

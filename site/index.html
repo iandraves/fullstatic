@@ -38,10 +38,10 @@
       </div>
       <div class="say" id="after" inert>
         <h1 tabindex="-1"><span>This page</span> <span>is the <i>server.</i></span></h1>
-        <p>Servers used: 0. Turn off your Wi-Fi and try again. On top is a build server. It just compiled four commits in this tab, and ran 3,999 tests on each.</p>
+        <p>Servers used: 0. Turn off your Wi-Fi and try again. On top is a code editor. Its Linux just compiled the C program that you see, and ran it to draw the picture, all inside this tab.</p>
         <p id="news" role="status"></p>
         <div class="act">
-          <button class="go" id="bug">Commit a bug</button>
+          <button class="go" id="change">Make it night</button>
           <button class="do" id="crash">Crash the server</button>
         </div>
       </div>
@@ -115,8 +115,8 @@
     <div class="tv">
       <a class="screen" id="screen" href="demo/" target="_blank"><img alt="" width="1280" height="800"><canvas aria-hidden="true"></canvas></a>
       <ul class="channels" id="channels">
-        <li><button aria-pressed="true" data-image="build-server" data-href="demo/" data-alt="3,999 tests as lights, of which a column fails, with the commits, the code and a terminal below">%logo tests%<b>A build server</b><span>git, a compiler, and 3,999 tests for every commit</span></button></li>
-        <li><button aria-pressed="false" data-image="claude-code" data-href="demo/?run=claude" data-alt="Claude Code in a terminal in the browser">%logo claude%<b>Claude Code</b><span>Bring your key, and let it fix the failing tests</span></button></li>
+        <li><button aria-pressed="true" data-image="code-editor" data-href="demo/" data-alt="A program on the left, the picture of mountains that it draws on the right, and a terminal below">%logo code%<b>A code editor</b><span>Type C, and Linux compiles and runs it as you type</span></button></li>
+        <li><button aria-pressed="false" data-image="claude-code" data-href="demo/?run=claude" data-alt="Claude Code in a terminal in the browser">%logo claude%<b>Claude Code</b><span>Bring your key, and ask it to change the picture</span></button></li>
         <li><button aria-pressed="false" data-image="opencode" data-href="opencode/" data-alt="opencode in a terminal in the browser">%logo opencode%<b>opencode</b><span>Saved while it was running. A 157 MB download</span></button></li>
       </ul>
     </div>
@@ -141,7 +141,7 @@
       </table>
       <ul class="points">
         <li><b>Machines</b> One container for each person, for as long as they use it. A database, traffic and load balancers would come on top. Reserved, spot and shared machines cost less.</li>
-        <li><b>Files</b> Everybody downloads the whole build server from above every month: 33 MB in 60 requests. In truth, browsers keep it after the first visit. On GitHub Pages it is free, up to about 100 GB a month.</li>
+        <li><b>Files</b> Everybody downloads the whole code editor from above every month: 26 MB in 35 requests. In truth, browsers keep it after the first visit. On GitHub Pages it is free, up to about 100 GB a month.</li>
         <li><b>When you save less</b> A web app without Linux can share one small server among many people. And programs that only compute run 6 to 24 times slower in the page.</li>
         <li><b>No partnership</b> fullstatic has no connection with AWS, Azure or Google Cloud, or with the agents above. Names and logos belong to their owners.</li>
       </ul>

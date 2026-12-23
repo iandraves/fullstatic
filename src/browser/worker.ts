@@ -65,6 +65,8 @@ async function start({ base: b, manifest, devtools, lazy, direct }: Start) {
   const server = manifest.server ? assets + manifest.server : `${assets}server.js${v}`;
   if (manifest.hasServer) fetch(server).catch(() => {}); // warm the cache while SQLite starts
   storage = await openStorage(`${assets}sqlite3.wasm.gz${v}`, `/fullstatic${base}${manifest.name}`);
+  // Without a network, a shell should not look for unknown commands among Alpine's packages.
+  if (manifest.linux && !manifest.wisp) manifest.linux.env = { KW_AUTO_APK: "0", ...manifest.linux.env };
   runtime = new Runtime({
     manifest, devtools, persistent: storage.persistent,
     app: storage.open("app.db", 16), system: storage.open("system.db", 64),

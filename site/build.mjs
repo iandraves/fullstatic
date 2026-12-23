@@ -8,7 +8,7 @@ import { docs, GITHUB, text } from "./docs.mjs";
 import { logo } from "./logos.js";
 
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
-const out = "site/dist", DEMOS = { "build-server": "demo", opencode: "opencode", "csv-explorer": "csv" };
+const out = "site/dist", DEMOS = { "code-editor": "demo", opencode: "opencode", "csv-explorer": "csv" };
 const FILES = ["home.css", "site.css", "docs.css", "docs.js", "static.png", "grain.png", "fullstatic.woff2", "icon.svg", "icon.png"];
 mkdirSync(out, { recursive: true });
 

@@ -20,5 +20,5 @@ Key facts: `sql` is synchronous and tagged (`` sql`select * from t where id = ${
 
 ## Examples
 
-- [Build server](https://github.com/iandraves/fullstatic/blob/main/examples/build-server/server.js): git, a C compiler and tests in Linux, results in the database, live updates, a terminal, a machine that is replaced when it breaks, and coding agents from npm
+- [Code editor](https://github.com/iandraves/fullstatic/blob/main/examples/code-editor/server.js): a C compiler in Linux that runs code as it is typed, every version in the database, live updates, a terminal, a machine that is replaced when it breaks
 - [opencode](https://github.com/iandraves/fullstatic/blob/main/examples/opencode/Linuxfile): a full-screen program that is saved while it runs, and reaches the server at `http://app`

@@ -11,7 +11,7 @@
 <a href="https://iandraves.github.io/fullstatic/">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="site/pictures/card.png">
-    <img src="docs/images/fullstatic.webp" width="900" alt="A page is deployed in the browser. Its app, server, database and Linux go live. A bug is committed: a request, a compiler run and a new row go through the layers, and 400 of 3,999 lights turn to static. The fix brings them back. Then git and htop run in the page's Linux.">
+    <img src="docs/images/fullstatic.webp" width="900" alt="A page is deployed in the browser. Its app, server, database and Linux go live. The app is a code editor: a program draws mountains at sunset. With each change of the code, the picture turns to night, morning and noon. Then commands and htop run in the page's Linux.">
   </picture>
 </a>
 
@@ -68,15 +68,17 @@ Agents can write a thousand apps, and somebody has to host them. These need only
 
 ## What it saves
 
-Say that 10,000 people each use a Linux machine for 10 hours a month. You can rent a machine for each of them, with 1 processor and 2 GB of memory. Or you send them the files of the [build server](#examples), and it runs on their own computers.
+Code editors, AI agents and data tools need a Linux machine for each person who uses them. In a cloud, you rent all of these machines by the hour. With fullstatic, each person's own computer does the work, and you pay only for sending them the files.
 
-| US dollars a month | Rent the machines | Send the files |
+This is what 10,000 people cost who each use the [code editor](#examples) for 10 hours a month:
+
+| US dollars a month | Rent 100,000 hours of machines | fullstatic: send 260 GB of files |
 | --- | ---: | ---: |
-| AWS | $3,950 | $21 |
-| Azure | $4,940 | $20 |
-| Google Cloud | $7,915 | $28 |
+| AWS | $3,950 | $15 |
+| Azure | $4,940 | $14 |
+| Google Cloud | $7,915 | $19 |
 
-These are list prices of 23 December 2026 in the eastern US, after free allowances. [The website](https://iandraves.github.io/fullstatic/#cost) has the services, the sources and other numbers of people. You save much less with an ordinary web app, which can share one small server among many people. Data that people share still needs a server, and fullstatic has no connection with these clouds.
+These are list prices of 23 December 2026 in the eastern US, after free allowances, for machines with 1 processor and 2 GB of memory. [The website](https://iandraves.github.io/fullstatic/#cost) has the services, the sources and other numbers of people. You save much less with an ordinary web app, which can share one small server among many people. Data that people share still needs a server, and fullstatic has no connection with these clouds.
 
 ## What an app looks like
 
@@ -118,16 +120,16 @@ Also included: [files](docs/server.md#files) that the server and Linux share, [l
 
 Each one is a folder of files on GitHub Pages. Click a picture to use it.
 
-<a href="https://iandraves.github.io/fullstatic/demo/"><img src="site/pictures/build-server.webp" alt="3,999 tests as lights, of which a column fails, with the commits, the code and a terminal below"></a>
+<a href="https://iandraves.github.io/fullstatic/demo/"><img src="site/pictures/code-editor.webp" alt="A program on the left, the picture of mountains that it draws on the right, and a terminal below"></a>
 
-**[A build server](examples/build-server).** Commit code, and Linux compiles it and runs 3,999 tests, in the tab. Commit from the page, or with `git` in the terminal. Type `rm -rf /*`: a new machine takes over, and the repository comes back out of the database.
+**[A code editor](examples/code-editor).** The C program on the left draws the picture on the right. Change a number, and Linux compiles and runs it again as you type, in about a tenth of a second. Type `rm -rf /*` in the terminal: a new machine takes over, and the code comes back out of the database.
 
 <table>
 <tr>
 <td width="50%" valign="top">
 <a href="https://iandraves.github.io/fullstatic/demo/?run=claude"><img src="site/pictures/claude-code.webp" alt="Claude Code in a terminal in the browser"></a>
-<b><a href="examples/build-server/agents.js">Claude Code</a></b><br>
-Unchanged, from npm, with your own key. Ask it to fix the failing tests.
+<b><a href="examples/code-editor/agents.js">Claude Code</a></b><br>
+Unchanged, from npm, with your own key. Ask it to let it snow, and watch the picture.
 </td>
 <td width="50%" valign="top">
 <a href="https://iandraves.github.io/fullstatic/opencode/"><img src="site/pictures/opencode.webp" alt="opencode in a terminal in the browser"></a>

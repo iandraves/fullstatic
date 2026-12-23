@@ -3,6 +3,6 @@
   "theme": "dark",
   "customApiKeyResponses": { "approved": ["not-needed"], "rejected": [] },
   "projects": {
-    "/data/roman": { "hasTrustDialogAccepted": true, "hasCompletedProjectOnboarding": true }
+    "/data/code": { "hasTrustDialogAccepted": true, "hasCompletedProjectOnboarding": true }
   }
 }

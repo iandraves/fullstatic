@@ -1,9 +1,0 @@
-#!/bin/sh
-# The history that the app starts with. These commits are tested as well, one after another.
-git init -q --template= /data/roman && cd /data/roman || exit
-cp /srv/roman/test.c .
-commit() { git add . && git commit -qm "$1"; }
-grep -v '"C[DM]"\|"X[LC]"\|"I[VX]"' /srv/roman/roman.c > roman.c; commit "Write numbers as Roman numerals"
-grep -v '"X[LC]"\|"I[VX]"' /srv/roman/roman.c > roman.c; commit "400 is CD, 900 is CM"
-grep -v '"I[VX]"' /srv/roman/roman.c > roman.c; commit "40 is XL, 90 is XC"
-cp /srv/roman/roman.c .; commit "4 is IV, 9 is IX"

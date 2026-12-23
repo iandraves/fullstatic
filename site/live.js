@@ -31,8 +31,8 @@ export const LIVE = {
       }
     };
     const buttons = [
-      el("button", { textContent: "GET /api/runs", onclick: (e) => ask(e.target, "/api/runs") }),
-      el("button", { textContent: "POST /api/bug", onclick: (e) => ask(e.target, "/api/bug", { method: "POST" }) }),
+      el("button", { textContent: "GET /api/versions", onclick: (e) => ask(e.target, "/api/versions") }),
+      el("button", { textContent: "POST /api/change", onclick: (e) => ask(e.target, "/api/change", { method: "POST" }) }),
     ];
     const { row, took } = bar(...buttons);
     box.append(row, out);
@@ -45,7 +45,7 @@ export const LIVE = {
       spellcheck: false,
       autocapitalize: "off",
       ariaLabel: "SQL",
-      value: "select id, hash, message, passed, failed\nfrom runs order by id desc limit 50",
+      value: "select id, ms, substr(code, instr(code, 'hour'), 9) as code, picture\nfrom versions order by id desc limit 50",
     });
     const out = el("pre", { className: "out", tabIndex: 0 });
     const run = async () => {

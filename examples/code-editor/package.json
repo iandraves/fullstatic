@@ -1,5 +1,5 @@
 {
-  "name": "build-server",
+  "name": "code-editor",
   "private": true,
   "type": "module"
 }

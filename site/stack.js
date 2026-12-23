@@ -1,7 +1,7 @@
 // The top of the page: the four layers, their names, Deploy, and the screen of the layer that is open.
 import { $, BACK, calm, el, wait } from "./dom.js";
-import { crash, deploy, request, shell, tested, warm } from "./engine.js";
-import { LAYERS } from "./layers.js";
+import { crash, deploy, last, request, shell, warm } from "./engine.js";
+import { LAYERS, ready } from "./layers.js";
 import { LIVE } from "./live.js";
 import { createScene } from "./scene.js";
 import { KEY, PICTURE } from "./shapes.js";
@@ -15,7 +15,7 @@ const SPACE = 76, TALL = 60;
 const names = $("names"), more = $("more"), play = $("deploy"), stack = $("stack"), box = $("scene");
 let live = false, busy = false, mode = "", over = -1;
 /** Where the names are now, where they were when a layer opened, and where their lines start */
-let at = [], held = [], last = [];
+let at = [], held = [], ends = [];
 /** The screens on the layers: the open one, and those that are still fading */
 const screens = new Set();
 const states = LAYERS.map(() => "off");
@@ -91,8 +91,8 @@ function onFrame({ outlines, starts, heights, tie, key, faces }) {
     const y = at[i] = Math.round(((held[i] ?? v) + (v - (held[i] ?? v)) * tie) * devicePixelRatio) / devicePixelRatio;
     const a = starts[i][0] + dx, b = starts[i][1] + up, bend = Math.min(edge + 8, x - 22);
     // Where the free edge has a gap, the line fades over to its other side.
-    if (Math.abs(b - (last[i] ?? b)) > 16) wires[i].animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, {}], 320);
-    last[i] = b;
+    if (Math.abs(b - (ends[i] ?? b)) > 16) wires[i].animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, {}], 320);
+    ends[i] = b;
     buttons[i].style.translate = `0 ${y - TALL / 2}px`;
     wires[i].lastChild.setAttribute("x", a - 2.5);
     wires[i].lastChild.setAttribute("y", b - 2.5);
@@ -271,7 +271,7 @@ async function start() {
   try {
     $("news").textContent = `Started in ${time(await deploy(report, box, heard))}. Open a layer to use it.`;
     live = true;
-    for (let i = 0; i < LAYERS.length; i++) scene.live(i, showing(i));
+    for (let i = 0; i < LAYERS.length; i++) scene.live(i, showing());
     $("after").querySelector("h1").focus({ preventScroll: true });
   } catch (e) {
     LAYERS.forEach((_, i) => void scene.set(i, "off"));
@@ -280,8 +280,7 @@ async function start() {
   busy = false;
   place();
 }
-const many = (n) => n.toLocaleString("en");
-/** What the build server tells goes through the layers: a request, the compiler, a new row, and then the lights. */
+/** What the code editor tells goes through the layers: a request, the compiler, a new row, and then the picture. */
 function heard(what, run) {
   const flash = (id) => scene.flash(LAYERS.findIndex((l) => l.id === id));
   if (what === "start") {
@@ -289,41 +288,34 @@ function heard(what, run) {
     setTimeout(flash, 90, "linux");
   }
   if (what === "run") {
-    flash("database");
-    setTimeout(flash, 90, "app");
+    $("change").textContent = `Make it ${run.next}`;
     if (live) $("news").textContent = run.error
-      ? `${run.failed ? `${many(run.failed)} of 3,999 tests fail: ` : ""}${run.error.split("\n")[0]}. Linux took ${time(run.ms)} to find out.`
-      : `All 3,999 tests pass again, after ${time(run.ms)}.`;
+      ? `The new code does not run: ${run.error.split("\n")[0]}`
+      : `The code has changed. Linux compiled it and drew the picture in ${time(run.ms)}.`;
   }
-  $("bug").textContent = tested.runs[0]?.failed ? "Commit the fix" : "Commit a bug";
-  scene.wake();
+  if (what !== "start" && !run?.error) void ready(last).then(() => {
+    last.at = performance.now();
+    if (run) {
+      flash("database");
+      setTimeout(flash, 90, "app");
+    }
+    scene.wake();
+  });
 }
-/** Gives a closed layer something new to paint: after each commit, and all the time while there is static on the app. */
-function showing(i) {
+/** Gives a closed layer something new to paint after each run. */
+function showing() {
   let painted = 0;
-  const sweeps = () => performance.now() - tested.at < 750;
-  const moving = () => i === APP && scene.picked !== i && !calm.matches && (sweeps() || tested.result.includes("x"));
-  return {
-    moving,
-    news() {
-      const now = performance.now(), end = tested.at + 750;
-      if (moving()) {
-        if (painted > tested.at && now - painted < (sweeps() ? 25 : 90)) return;
-        painted = now;
-        return tested;
-      }
-      // Nothing moves, for example because the real app covers it: once, as it looks in the end
-      if (painted >= end) return;
-      painted = Math.max(now, end);
-      return { ...tested, at: -Infinity };
-    },
+  return () => {
+    if (painted >= last.at) return;
+    painted = last.at;
+    return last;
   };
 }
-$("bug").onclick = async ({ currentTarget: b }) => {
+$("change").onclick = async ({ currentTarget: b }) => {
   if (busy) return;
   b.disabled = true;
   if (scene.picked >= 0 && scene.picked !== APP) choose(-1);
-  await request("api/bug", { method: "POST" }).catch(() => {});
+  await request("api/change", { method: "POST" }).catch(() => {});
   b.disabled = false;
 };
 /** Deploy comes up when the pointer is on it, or anywhere on its slab. Meanwhile, the stack does not move. */
@@ -349,7 +341,7 @@ $("crash").onclick = async ({ currentTarget: b }) => {
   b.textContent = "Restarting";
   if (scene.picked >= 0) choose(-1);
   try {
-    $("news").textContent = `Killed. Everything was back after ${time(await crash(report, heard))}. The commits were in the database.`;
+    $("news").textContent = `Killed. Everything was back after ${time(await crash(report, heard))}. The code was in the database.`;
   } catch (e) {
     $("news").textContent = e.message;
   }

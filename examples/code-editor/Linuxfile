@@ -1,11 +1,8 @@
 FROM alpine
 MEMORY 1024
 # The second half leaves out manuals and libraries that nothing here needs: visitors download this.
-RUN apk add --no-cache bash git htop libstdc++ musl-dev tcc tcc-libs-static vim \
-  && cd /usr/share/vim/vim92 && rm -rf doc lang spell tutor \
-  && rm -rf /usr/lib/libc.a /usr/libexec/git-core/git-http-push /usr/libexec/git-core/git-sh-i18n--envsubst
-COPY roman/ /srv/roman/
-COPY hooks/ /srv/hooks/
+RUN apk add --no-cache bash htop libstdc++ musl-dev tcc tcc-libs-static vim \
+  && cd /usr/share/vim/vim92 && rm -rf doc lang spell tutor /usr/lib/libc.a
 COPY bin/ /usr/local/bin/
 COPY home/ /root/
 # With this folder and the lock file next to it, opencode does not install a package for plugins at its first start.

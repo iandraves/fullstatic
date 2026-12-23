@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Code editor</title>
+<meta name="description" content="Type C, and the Linux in this browser tab compiles and runs it. No server is involved.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Code editor</h1>
+  <p>This program draws the picture. Linux compiles and runs it as you type.</p>
+  <button class="go" id="change" disabled>Make it night</button>
+</header>
+
+<nav id="show" aria-label="Show">
+  <button data-show="code" aria-pressed="true">Code</button>
+  <button data-show="terminal" aria-pressed="false">Terminal</button>
+</nav>
+
+<section class="panel" id="code" aria-label="Code">
+  <h2>mountains.c</h2>
+  <div class="editor">
+    <pre id="lines" aria-hidden="true"></pre>
+    <div class="paper"><i id="mark"></i><pre id="ink" aria-hidden="true"></pre><textarea id="text" aria-label="mountains.c" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></div>
+  </div>
+</section>
+
+<section class="panel" id="output" aria-label="Output">
+  <h2><b>Output</b> <span id="status" role="status">Starting Linux</span></h2>
+  <div id="stage"><img id="picture" alt="" hidden><pre id="print" hidden></pre></div>
+  <ol id="versions" aria-label="Earlier versions"></ol>
+</section>
+
+<section class="panel" id="terminal" aria-label="Terminal">
+  <h2>Terminal</h2>
+  <div class="shell" id="shell"></div>
+  <footer id="tries" aria-label="Commands to try">
+    <button data-type="vim mountains.c">vim mountains.c</button>
+    <button data-type="htop">htop</button>
+    <button data-type="claude">claude</button>
+    <button data-type="rm -rf /*">rm -rf /*</button>
+  </footer>
+</section>
+<script type="module" src="main.js"></script>
+</body>
+</html>

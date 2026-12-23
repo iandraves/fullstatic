@@ -1,4 +1,4 @@
-// The page's own copy of fullstatic: the app of examples/build-server, built into demo/ and run in a frame that lies on the top layer.
+// The page's own copy of fullstatic: the app of examples/code-editor, built into demo/ and run in a frame that lies on the top layer.
 export const APP = new URL("demo/", import.meta.url);
 
 export let shell;
@@ -20,26 +20,30 @@ export async function tool(path, body) {
   return result;
 }
 
-/** What the build server has tested: all commits, newest first, and the light of each test in the last one. */
-export const tested = { runs: [], result: "", at: 0 };
-let events;
+/** What the code editor ran last: the code, its picture, and the versions before */
+export const last = { code: "", picture: "", ms: 0, next: "night", versions: [], at: 0 };
+let events, first;
+const versions = async () => (await request("api/versions")).json();
 /** Keeps it up to date. Calls heard("start" or "run", its data) for each thing that the server tells. */
 async function follow(heard) {
   events?.close();
   events = new (page().EventSource)(new URL("api/events", APP));
   events.addEventListener("start", () => heard("start"));
-  events.addEventListener("run", ({ data }) => {
-    const run = JSON.parse(data);
-    tested.runs = [run, ...tested.runs.filter((r) => r.id !== run.id)];
-    tested.result = run.result;
-    tested.at = performance.now();
-    heard("run", run);
+  // The app's page runs the program when it opens. It may have done so already, now or on an earlier visit.
+  first = new Promise((done) => {
+    events.addEventListener("run", async ({ data }) => {
+      const run = JSON.parse(data);
+      if (!run.error) Object.assign(last, run, { versions: await versions() });
+      heard("run", run);
+      done();
+    });
+    void versions().then(async (list) => {
+      if (!list.length) return;
+      if (last.versions[0]?.id !== list[0].id) Object.assign(last, list[0], { versions: list, code: await (await request(`api/versions/${list[0].id}`)).text() });
+      heard();
+      done();
+    });
   });
-  const runs = await (await request("api/runs")).json();
-  if (!runs.length) return;
-  const { result } = await (await request(`api/runs/${runs[0].id}`)).json();
-  Object.assign(tested, { runs, result, at: performance.now() });
-  heard();
 }
 
 /** Resolves when the app says that it is "ready" or "stopped". */
@@ -59,7 +63,7 @@ function next(state) {
 async function answered() {
   // A new frame starts with an empty page, which counts as complete: the shell says when the app's own is there.
   while (!shell.contentDocument?.documentElement.classList.contains("ready")) await wait(5);
-  const answer = await request("api/runs");
+  const answer = await request("api/versions");
   if (answer.ok) return;
   const text = await answer.text();
   throw new Error(/^\s*</.test(text) ? `The app's server did not answer: HTTP ${answer.status}.` : text);
@@ -67,7 +71,7 @@ async function answered() {
 
 /**
  * Starts the app in "place". Calls report(layer, state, detail) as things happen: a layer is "linux", "database", "server" or "app",
- * and a state is "off", "starting", "running" or "stopped". Resolves, with the time it took, once all tests pass.
+ * and a state is "off", "starting", "running" or "stopped". Resolves, with the time it took, once the program has run.
  */
 export async function deploy(report, place, heard) {
   const start = performance.now(), ready = next("ready");
@@ -91,8 +95,7 @@ export async function deploy(report, place, heard) {
   void report("server", "running");
   await follow(heard);
   await linux(report);
-  // The first time, the app commits the history that it starts with, and tests all of it.
-  await (await request("api/code")).text();
+  await first;
   void report("app", "running");
   return performance.now() - start;
 }
@@ -133,6 +136,7 @@ export async function crash(report, heard) {
   for (const id of ["database", "server"]) void report(id, "running");
   await follow(heard);
   await linux(report);
+  await first;
   const ms = performance.now() - start;
   void report("app", "running");
   return ms;

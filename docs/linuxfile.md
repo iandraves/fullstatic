@@ -121,7 +121,7 @@ Programs reach the app's own server at `http://app`:
 curl http://app/api/notes
 ```
 
-That is also the way to give one program access to one site: let it call `http://app/…`, and send the request on with `fetch()` in `server.js`. The [build server example](https://github.com/iandraves/fullstatic/tree/main/examples/build-server/agents.js) does that: it adds an API key that Linux never sees, and gets programs from npm while the page is open.
+That is also the way to give one program access to one site: let it call `http://app/…`, and send the request on with `fetch()` in `server.js`. The [code editor example](https://github.com/iandraves/fullstatic/tree/main/examples/code-editor/agents.js) does that: it adds an API key that Linux never sees, and gets programs from npm while the page is open.
 
 ## Network
 

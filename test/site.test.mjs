@@ -42,6 +42,15 @@ async function open(options) {
     layer: (name) => page.locator("#names > button", { hasText: name }).click(),
   };
 }
+/** Where something is, once it has stopped moving. */
+async function still(locator) {
+  for (let box = await locator.boundingBox(); ;) {
+    await locator.page().waitForTimeout(150);
+    const now = await locator.boundingBox();
+    if (box && now && ["x", "y", "width", "height"].every((k) => Math.abs(now[k] - box[k]) < 0.5)) return now;
+    box = now;
+  }
+}
 /** Asks the server of the app on the page. */
 const ask = (page, path) => page.evaluate(async (path) => {
   const app = document.querySelector("iframe.live").contentWindow.frames[0];
@@ -58,35 +67,41 @@ test("Deploy starts the real app, and every layer can be used", long, async () =
 
   await layer("Your app");
   const app = page.frameLocator("iframe.live").frameLocator("iframe");
-  await app.locator("#status", { hasText: "3,999 tests pass" }).waitFor();
+  await app.locator("#status", { hasText: /^Compiled and ran in \d+ ms$/ }).waitFor();
+  // One number is changed in the editor, and the picture follows.
+  const picture = await app.locator("#picture").getAttribute("src");
+  await app.locator("#text").evaluate((e) => { e.focus(); e.setSelectionRange(...[0, 1].map((i) => e.value.indexOf("6;") + i)); });
+  await page.keyboard.type("3");
+  await app.locator(`#picture:not([src="${picture}"])`).waitFor();
+  assert.equal(await app.locator("#versions li").count(), 2);
   await layer("Server");
-  await page.getByRole("button", { name: "POST /api/bug" }).click();
-  await page.locator(".live.server .out", { hasText: '"failed": 400' }).waitFor();
+  await page.getByRole("button", { name: "POST /api/change" }).click();
+  await page.locator(".live.server .out", { hasText: '"next": "morning"' }).waitFor();
   await page.locator(".live.server .took", { hasText: "200" }).waitFor();
   await layer("Database");
-  await page.locator(".live.database .took", { hasText: /^5 rows/ }).waitFor();
-  await page.fill(".live textarea", "delete from runs where id = 1");
+  await page.locator(".live.database .took", { hasText: /^3 rows/ }).waitFor();
+  await page.fill(".live textarea", "delete from versions where id = 1");
   await page.click(".live.database button");
   await page.locator(".live.database .took", { hasText: /^1 changed/ }).waitFor();
   await layer("Linux");
-  await page.locator(".live.linux.on .xterm-rows", { hasText: "roman $" }).waitFor();
+  await page.locator(".live.linux.on .xterm-rows", { hasText: "code $" }).waitFor();
   // What is typed goes to the shell, without a click into it.
   await page.waitForFunction(() => document.activeElement?.closest(".live.linux"));
   await page.keyboard.type("echo $((6 * 7)) > answer; cat answer\n");
   await page.locator(".live .xterm-rows", { hasText: "42" }).waitFor();
   await page.click("#back");
 
-  // One button, and a commit goes through all four layers.
-  await page.click("#bug:text('Commit the fix')");
-  await page.locator("#news", { hasText: /^All 3,999 tests pass again, after \d+ ms\.$/ }).waitFor();
-  await page.click("#bug:text('Commit a bug')");
-  await page.locator("#news", { hasText: /^400 of 3,999 tests fail: \d+ is \w+, not \w+\. Linux took / }).waitFor();
+  // One button, and a change goes through all four layers.
+  await page.click("#change:text('Make it morning')");
+  await page.locator("#news", { hasText: /^The code has changed\. Linux compiled it and drew the picture in \d+ ms\.$/ }).waitFor();
+  await page.locator("#change", { hasText: "Make it noon" }).waitFor();
 
   // A crash loses nothing.
   await page.click("#crash");
   await page.waitForFunction(() => [...document.querySelectorAll("#names > button span")].some((s) => s.textContent === "killed"));
   await live();
-  assert.equal((await ask(page, "api/runs"))[0].failed, 400);
+  assert.equal((await ask(page, "api/versions")).length, 3);
+  await page.locator("#change", { hasText: "Make it noon" }).waitFor();
   assert.deepEqual(problems, []);
   await page.context().close();
 });
@@ -100,7 +115,7 @@ test("the windows behind an open one can be clicked, at every size", long, async
     const title = page.locator("#names [aria-expanded=true] b");
     // The one right behind it, by its upper edge: from the bottom layer to the top one, which comes to the front.
     for (const name of ["Your app", "Server"]) {
-      const box = await page.locator(".live.on, iframe.live.on").first().boundingBox();
+      const box = await still(page.locator(".live.on"));
       await page.mouse.click(box.x + box.width * 0.4, box.y - 16);
       await title.filter({ hasText: name }).waitFor();
       await page.locator(".live.on").waitFor();
@@ -183,10 +198,10 @@ test("a browser that refuses service workers runs all of it", long, async () => 
   await page.goto(url);
   await page.click("#deploy");
   await page.locator("#news", { hasText: "Started in" }).waitFor();
-  await page.click("#bug");
-  await page.locator("#news", { hasText: "of 3,999 tests fail" }).waitFor();
+  await page.click("#change");
+  await page.locator("#news", { hasText: "The code has changed" }).waitFor();
   assert.equal(await page.textContent("#trouble"), "");
-  for (const [app, text] of [["demo/", "3,999 tests"], ["csv/", "CSV"]]) {
+  for (const [app, text] of [["demo/", "Compiled and ran"], ["csv/", "CSV"]]) {
     await page.goto(url + app);
     await page.frameLocator("iframe").getByText(text).first().waitFor();
   }
@@ -207,6 +222,44 @@ test("the CSV app shows what is in each column, and never breaks a query", long,
     assert.equal(await app.locator("#error").textContent(), "");
     assert.ok(await app.locator("#plot :is(.line, .bar)").count());
   }
+  await page.context().close();
+});
+
+test("the code editor has room for its code and its picture, at every size", long, async () => {
+  const { page } = await open();
+  await page.goto(`${url}demo/`);
+  const app = page.frameLocator("iframe"), box = (id) => app.locator(id).boundingBox();
+  await app.locator("#status", { hasText: "Compiled and ran" }).waitFor();
+  // The slab of the website is as small as the first ones, and on a phone it only has the picture.
+  for (const [width, height] of [[525, 348], [537, 356], [704, 470], [1050, 700], [350, 230], [390, 844], [844, 390], [870, 750], [1000, 620], [1017, 1080], [1440, 900], [2560, 1300]]) {
+    await page.setViewportSize({ width, height });
+    const picture = await box("#stage"), code = await box(".editor"), at = `${width}x${height}`;
+    assert.ok(picture.width * picture.height > width * height * 0.2, `the picture at ${at} is ${picture.width} by ${picture.height}`);
+    assert.ok(picture.height > 120, `the picture at ${at} is ${picture.height} high`);
+    if (height > 300) assert.ok(code.width * code.height > width * height * 0.25, `the code at ${at} is ${code.width} by ${code.height}`);
+    assert.ok(await app.locator("body").evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), at);
+  }
+  await page.context().close();
+});
+
+test("the code editor's terminal: vim, an unknown command, and a machine that is deleted", long, async () => {
+  const { page } = await open();
+  await page.goto(`${url}demo/`);
+  const app = page.frameLocator("iframe"), shell = app.locator("#shell"), status = (hasText) => app.locator("#status", { hasText }).waitFor();
+  const shows = (hasText) => shell.filter({ hasText }).waitFor(), type = async (line) => { await page.keyboard.type(line); await page.keyboard.press("Enter"); };
+  await status("Compiled and ran");
+  await app.locator("[data-type^='vim']").click();
+  await shows(/include <math/);
+  await type(":%s/hour = 19/hour = 12/"); await type(":wq");
+  await app.locator("#change", { hasText: "Make it evening" }).waitFor();
+  await type("git status");
+  await shows(/git: not found/);
+  assert.doesNotMatch(await shell.innerText(), /apk|WARNING/);
+  await app.locator("[data-type^='rm']").click();
+  await status("A new machine took over");
+  // The new terminal has the keyboard.
+  await type("grep hour mountains.c");
+  await shows(/double hour = 12;/);
   await page.context().close();
 });
 
@@ -240,7 +293,7 @@ test("the demos tune in, and the server moves into the page", long, async () => 
   const { page, problems } = await open({ reducedMotion: "no-preference" });
   const shows = (name) => page.waitForFunction((name) => document.querySelector("#screen img").currentSrc.endsWith(`${name}.webp`), name);
   await page.locator("#screen").scrollIntoViewIfNeeded();
-  await shows("build-server");
+  await shows("code-editor");
   for (const [name, image] of [["opencode", "opencode"], ["Claude Code", "claude-code"]]) {
     await page.locator("#channels button", { hasText: name }).click();
     await shows(image);
@@ -299,11 +352,11 @@ test("nothing is cut off, at any width", long, async () => {
 });
 
 test("the costs add up, on the page and in the README", long, async () => {
-  // By hand: 10,000 people for 10 hours each, and 330 GB in 600,000 requests.
+  // By hand: 10,000 people for 10 hours each, and 260 GB in 350,000 requests.
   const hours = 100_000, sums = {
-    AWS: [hours * (0.03238 + 2 * 0.00356), 230 * 0.09 + 0.24],
-    Azure: [hours * (0.0405 + 2 * 0.00445), 230 * 0.087 + 0.24],
-    "Google Cloud": [(hours - 240_000 / 3600) * 0.0648 + (2 * hours - 450_000 / 3600) * 0.0072, 230 * 0.12 + 0.24],
+    AWS: [hours * (0.03238 + 2 * 0.00356), 160 * 0.09 + 0.14],
+    Azure: [hours * (0.0405 + 2 * 0.00445), 160 * 0.087 + 0.14],
+    "Google Cloud": [(hours - 240_000 / 3600) * 0.0648 + (2 * hours - 450_000 / 3600) * 0.0072, 160 * 0.12 + 0.14],
   };
   const { page, problems } = await open(), readme = readFileSync(path("../README.md"), "utf8");
   const row = (name) => page.locator("#bars li", { has: page.locator("h3", { hasText: name }) }).locator("b").allTextContents();
@@ -317,10 +370,10 @@ test("the costs add up, on the page and in the README", long, async () => {
   assert.deepEqual(await row("fullstatic"), [dollars(sums["Google Cloud"][1])]);
   await page.locator("#cost button", { hasText: "100,000" }).click();
   await page.locator("#cost button", { hasText: "40" }).click();
-  assert.deepEqual([await row("AWS"), await row("fullstatic")], [["$158,000"], ["$386"]]);
-  // How a sum comes about: 4,000,000 hours at 0.0395, and 158,000 is 409 times 386.
-  assert.deepEqual(await page.locator("#bars .why").allTextContents(), ["$0.0395", "$0.0494", "$0.0792"].map((price) => `You rent machines for 4,000,000 hours, at ${price} an hour`).concat("You rent nothing, and send 3,300 GB of files"));
-  assert.equal(await page.locator("#bars .less").textContent(), "409 times less than AWS");
+  assert.deepEqual([await row("AWS"), await row("fullstatic")], [["$158,000"], ["$301"]]);
+  // How a sum comes about: 4,000,000 hours at 0.0395, and 158,000 is 524 times 301.4.
+  assert.deepEqual(await page.locator("#bars .why").allTextContents(), ["$0.0395", "$0.0494", "$0.0792"].map((price) => `You rent machines for 4,000,000 hours, at ${price} an hour`).concat("You rent nothing, and send 2,600 GB of files"));
+  assert.equal(await page.locator("#bars .less").textContent(), "524 times less than AWS");
   await page.locator("#cost summary").click();
   assert.equal(await page.locator("#prices a").count(), 6);
   assert.equal(await page.locator("#apps").textContent(), "1,000");

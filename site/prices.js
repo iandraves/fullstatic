@@ -28,8 +28,8 @@ export const CLOUDS = [
   },
 ];
 
-/** The machine that each person gets, and what one person downloads: the whole build server of the demo. */
-export const PROCESSORS = 1, MEMORY = 2, DOWNLOAD = 0.033, REQUESTS = 60;
+/** The machine that each person gets, and what one person downloads: the whole code editor of the demo. */
+export const PROCESSORS = 1, MEMORY = 2, DOWNLOAD = 0.026, REQUESTS = 35;
 
 const above = (amount, free = 0) => Math.max(0, amount - free);
 

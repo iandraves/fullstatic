@@ -4,9 +4,9 @@ You need [Node](https://nodejs.org) 24.20 or newer, and a Chromium for the brows
 
 ```sh
 npm ci
-npm run build                   # builds dist/, which everything below uses
-npm run dev examples/build-server   # an example, in your browser
-npm test                        # everything
+npm run build                      # builds dist/, which everything below uses
+npm run dev examples/code-editor   # an example, in your browser
+npm test                           # everything
 ```
 
 If you have no Chrome or Chromium, run `npx playwright-core install chromium-headless-shell` once, or set `CHROMIUM` to the path of one.
