@@ -1,6 +1,6 @@
 // The stack: four solid slabs in one 3D scene. Each one is a thin screen: TV static until it runs, then its picture.
 import { SHADERS } from "./shaders.js";
-import { block, PICTURE, plane, ROUND as R, SCREEN, SLAB } from "./shapes.js";
+import { block, KEY, PICTURE, plane, ROUND as R, SCREEN, SLAB } from "./shapes.js";
 
 const { w: W, d: D, h: T } = SLAB, DIST = 9.5;
 const rad = Math.PI / 180;
@@ -130,6 +130,7 @@ export function createScene(
     onPick,
     onState,
     canPick,
+    key,
     poses,
     pose: first,
     detail = 1,
@@ -141,7 +142,7 @@ export function createScene(
   if (!gl) return;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let aniso;
-  let programs, slabMesh, screenMesh;
+  let programs, slabMesh, screenMesh, keyMesh;
   const build = () => {
     aniso = gl.getExtension("EXT_texture_filter_anisotropic");
     programs = Object.fromEntries(Object.entries(SHADERS).map(([name, src]) => {
@@ -165,6 +166,10 @@ export function createScene(
     }));
     slabMesh = mesh(block(SLAB, R, 0.012));
     screenMesh = mesh(plane);
+    if (label) {
+      keyMesh = mesh(block(KEY, 0.055, 0.018));
+      load(label);
+    }
     L.forEach(load);
   };
   const mesh = (data) => {
@@ -218,6 +223,15 @@ export function createScene(
       turn: 0,
     };
   });
+  /** What is written on the key */
+  const label = key && { picture: document.createElement("canvas") };
+  const write = () => {
+    const c = label.picture;
+    c.width = 1024;
+    c.height = Math.round(1024 * KEY.d / KEY.w);
+    key(c.getContext("2d"), c.width, c.height);
+  };
+  if (label) write();
   // What a layer needs before it can paint, such as a picture
   layers.forEach((l, i) => l.ready?.then(() => repaint(L[i])));
   const repaint = (l, live) => {
@@ -268,6 +282,7 @@ export function createScene(
     peek: new Spring(0, 6),
     tie: new Spring(1, 5),
     call: new Spring(0, 9),
+    rise: new Spring(0, 16),
   };
 
   const places = (sel, gap) => L.map((_, i) => {
@@ -323,7 +338,8 @@ export function createScene(
       put(cam[k], x);
     }
     L.forEach((l, i) => {
-      const away = i === hover && i !== picked;
+      // The top slab stays where it is as long as it carries Deploy.
+      const away = i === hover && i !== picked && !(cam.call.to && i === L.length - 1);
       const dim = poses || picked < 0 || i === picked ? away ? 1.1 : 1 : away ? 0.8 : 0.42;
       put(l.out, away ? 1 : 0);
       put(l.dim, dim);
@@ -420,12 +436,22 @@ export function createScene(
       gl.uniform1f(a.uSeed, i + 1);
       gl.uniform2f(a.uGrid, ...grid);
       gl.uniform1f(a.uCall, i === top ? cam.call.x : 0);
+      gl.uniform1f(a.uRise, KEY.h * cam.rise.x);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindVertexArray(screenMesh.vao);
       gl.drawArrays(gl.TRIANGLES, 0, screenMesh.n);
       gl.disable(gl.BLEND);
     });
+    // The key's top, above the slab
+    const rise = at[top * 3 + 1] + T / 2 + KEY.h * cam.rise.x;
+    if (label && cam.rise.x > 0.001) {
+      gl.bindTexture(gl.TEXTURE_2D, label.tex);
+      const a = use("key", top, 1);
+      gl.uniform3f(a.uAt, at[top * 3], rise - KEY.h / 2, at[top * 3 + 2]);
+      gl.bindVertexArray(keyMesh.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, keyMesh.n);
+    }
     onFrame?.({
       outlines,
       starts: poses ? [] : anchors(outlines, L.map((l) => l.from)),
@@ -435,7 +461,7 @@ export function createScene(
       faces: L.map((_, i) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => screen(
         [at[i * 3] + x * SCREEN.w / 2, at[i * 3 + 1] + T / 2 + 0.002, at[i * 3 + 2] + z * SCREEN.d / 2]
       ))),
-      over: screen([at[top * 3], at[top * 3 + 1] + 0.14, at[top * 3 + 2]]),
+      key: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => screen([at[top * 3] + x * KEY.w / 2, rise, at[top * 3 + 2] + z * KEY.d / 2])),
     });
   }
   const moving = () => [
@@ -675,10 +701,24 @@ export function createScene(
       await tween(ms, (p) => at(p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2));
     },
     redraw: draw,
-    /** Deploy hangs over the top layer, or is gone. */
+    /** Deploy stands on the top layer, or has gone down into it. */
     call(on) {
-      if (calm.matches) cam.call.jump(+on);
-      else cam.call.to = +on;
+      for (const s of [cam.call, cam.rise]) if (calm.matches) s.jump(+on);
+      else s.to = +on;
+      aim();
+    },
+    /** How far Deploy stands out: 1 is as it stands by itself. */
+    rise(to) {
+      if (!cam.call.to) return;
+      if (calm.matches) cam.rise.jump(to);
+      else cam.rise.to = to;
+      wake();
+    },
+    /** The letters have arrived. */
+    write() {
+      if (!label) return;
+      write();
+      send(label);
       wake();
     },
     /** Lets the pictures come faintly through the static. */

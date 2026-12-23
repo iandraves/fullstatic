@@ -4,6 +4,8 @@
 export const SLAB = { w: 3, d: 2, h: 0.055 }, ROUND = 0.03;
 /** The screen on top of it, inside a thin frame */
 export const MARGIN = 0.014, SCREEN = { w: SLAB.w - 2 * MARGIN, d: SLAB.d - 2 * MARGIN };
+/** Deploy: a key that stands in the middle of the top slab */
+export const KEY = { w: 1.62, d: 0.94, h: 0.15 };
 /** The size that pictures for it are drawn at */
 export const PICTURE = { w: 800, h: 531 };
 

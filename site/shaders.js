@@ -1,5 +1,5 @@
 // How the slabs look: metal edges, and on top a screen that shows static until it is tuned in.
-import { MARGIN, ROUND, SCREEN, SLAB } from "./shapes.js";
+import { KEY, MARGIN, ROUND, SCREEN, SLAB } from "./shapes.js";
 
 /** A number as GLSL wants it: always with a point. */
 const f = (n) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
@@ -66,6 +66,36 @@ void main() {
 }`,
   ],
 
+  key: [
+    `${common}
+uniform mat4 uVP;
+uniform vec3 uAt;
+in vec3 aPos, aNor;
+out vec3 p, n;
+out vec2 uv;
+
+void main() {
+  uv = aPos.xz / vec2(${f(KEY.w)}, ${f(KEY.d)}) + 0.5;
+  p = aPos + uAt;
+  n = aNor;
+  gl_Position = uVP * vec4(p, 1.0);
+}`,
+    `${common}
+uniform sampler2D uTex;
+in vec3 p, n;
+in vec2 uv;
+out vec4 o;
+
+void main() {
+  vec3 m = normalize(n), v = normalize(uEye - p);
+  // White plastic: the top is the brightest, and each side has a shade of its own.
+  float lit = 0.1 + 0.84 * smoothstep(0.0, 1.0, m.y) + 0.26 * max(dot(vec3(m.x, 0.0, m.z), LAMP), 0.0);
+  float gloss = 0.35 * pow(1.0 - max(dot(m, v), 0.0), 5.0);
+  vec3 c = vec3(0.97, 0.975, 1.0) * (lit + gloss);
+  o = vec4(finish(c * mix(vec3(1.0), texture(uTex, uv).rgb, step(0.99, m.y))), 1.0);
+}`,
+  ],
+
   screen: [
     `${common}
 uniform mat4 uVP;
@@ -82,7 +112,7 @@ void main() {
     `${common}
 uniform sampler2D uTex;
 uniform vec3 uAt;
-uniform float uTime, uTune, uSeed, uCall;
+uniform float uTime, uTune, uSeed, uCall, uRise;
 uniform vec2 uGrid;
 in vec3 p;
 in vec2 uv;
@@ -116,7 +146,7 @@ vec3 tuning() {
   float bright = (0.004 + 1.05 * pow(snow(cell), 2.9)) * (0.74 + 0.34 * band) * line;
   // Rings go out from Deploy.
   float far = length((p.xz - uAt.xz) * vec2(0.85, 1.0));
-  bright *= 1.0 + uCall * (2.6 * pow(0.5 + 0.5 * sin(far * 11.0 - uTime * 3.2), 5.0) - 0.45) * smoothstep(1.55, 0.35, far);
+  bright *= 1.0 + uCall * (1.5 * pow(0.5 + 0.5 * sin(far * 9.0 - uTime * 2.6), 5.0) - 0.3) * smoothstep(1.6, 0.5, far);
 
   float off = pow(1.0 - uTune, 4.0);
   float slip = (wave(uv.y * 9.0 + uTime * 3.0) * 0.5 + wave(uv.y * 46.0 - uTime * 9.0) * 0.16) * off;
@@ -130,9 +160,15 @@ vec3 tuning() {
 
 void main() {
   float shade = mix(0.42, 1.0, light(p).y);
-  // The shadow of Deploy
-  if (uCall > 0.0) shade *= 1.0 - 0.9 * uCall * cover(p.xz - uAt.xz, vec2(0.95, 0.42), 0.16);
   vec3 c = uTune < 1.0 ? tuning() : texture(uTex, uv).rgb;
+  // Deploy stands in a hole of its own, and throws a shadow.
+  if (uCall > 0.0) {
+    const vec2 key = vec2(${f(KEY.w)}, ${f(KEY.d)});
+    vec2 q = p.xz - uAt.xz;
+    shade *= 1.0 - 0.85 * cover(q + LAMP.xz / LAMP.y * uRise * 0.5, key, 0.015 + uRise * 0.35);
+    vec2 g = abs(q) - key / 2.0 - 0.045 + 0.1;
+    c *= 1.0 - uCall * smoothstep(0.006, -0.006, length(max(g, 0.0)) - 0.1);
+  }
 
   // A thin frame, and round corners
   vec2 e = abs(uv - 0.5) * vec2(${f(SCREEN.w)}, ${f(SCREEN.d)}) - vec2(${f(SCREEN.w / 2)}, ${f(SCREEN.d / 2)}) + ${f(ROUND - MARGIN)};

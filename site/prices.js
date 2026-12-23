@@ -5,18 +5,21 @@ export const CHECKED = "2026-12-23";
 /** machine: for an hour of one processor, and of one GB of memory. files: for sending a GB, and for one request. */
 export const CLOUDS = [
   {
+    id: "aws",
     name: "AWS",
     region: "us-east-1",
     machine: { service: "Fargate, ARM", cpu: 0.03238, memory: 0.00356, source: "https://aws.amazon.com/fargate/pricing/" },
     files: { service: "S3", gb: 0.09, free: 100, request: 0.0000004, source: "https://aws.amazon.com/s3/pricing/" },
   },
   {
+    id: "azure",
     name: "Azure",
     region: "East US",
     machine: { service: "Container Instances", cpu: 0.0405, memory: 0.00445, source: "https://azure.microsoft.com/en-us/pricing/details/container-instances/" },
     files: { service: "Blob Storage", gb: 0.087, free: 100, request: 0.0000004, source: "https://azure.microsoft.com/en-us/pricing/details/bandwidth/" },
   },
   {
+    id: "google",
     name: "Google Cloud",
     region: "us-east1",
     // Per second in the list: 0.000018 and 0.000002. Free each month: 240,000 and 450,000 seconds.

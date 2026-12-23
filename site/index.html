@@ -113,9 +113,9 @@
     <div class="tv">
       <a class="screen" id="screen" href="demo/" target="_blank"><img alt="" width="1280" height="800"><canvas aria-hidden="true"></canvas></a>
       <ul class="channels" id="channels">
-        <li><button aria-pressed="true" data-image="build-server" data-href="demo/" data-alt="3,999 tests as lights, of which a column fails, with the commits, the code and a terminal below"><b>A build server</b><span>git, a compiler and 3,999 tests for every commit. Running code for people usually takes a fleet of machines.</span></button></li>
-        <li><button aria-pressed="false" data-image="claude-code" data-href="demo/?run=claude" data-alt="Claude Code in a terminal in the browser"><b>Claude Code</b><span>Your browser gets it from npm. Bring your own key, and ask it to fix the failing tests.</span></button></li>
-        <li><button aria-pressed="false" data-image="opencode" data-href="opencode/" data-alt="opencode in a terminal in the browser"><b>opencode</b><span>Another coding agent, saved while it was running. A 157 MB download.</span></button></li>
+        <li><button aria-pressed="true" data-image="build-server" data-href="demo/" data-alt="3,999 tests as lights, of which a column fails, with the commits, the code and a terminal below">%logo tests%<b>A build server</b><span>git, a compiler, and 3,999 tests for every commit</span></button></li>
+        <li><button aria-pressed="false" data-image="claude-code" data-href="demo/?run=claude" data-alt="Claude Code in a terminal in the browser">%logo claude%<b>Claude Code</b><span>Bring your key, and let it fix the failing tests</span></button></li>
+        <li><button aria-pressed="false" data-image="opencode" data-href="opencode/" data-alt="opencode in a terminal in the browser">%logo opencode%<b>opencode</b><span>Saved while it was running. A 157 MB download</span></button></li>
       </ul>
     </div>
     <p class="note">We have tested both agents with a stand-in for the AI model, not yet with a real key.</p>
@@ -140,7 +140,7 @@
         <li><b>Machines</b> One container for each person, for as long as they use it. A database, traffic and load balancers would come on top. Reserved, spot and shared machines cost less.</li>
         <li><b>Files</b> Everybody downloads the whole build server from above every month: 33 MB in 60 requests. In truth, browsers keep it after the first visit. On GitHub Pages it is free, up to about 100 GB a month.</li>
         <li><b>When you save less</b> A web app without Linux can share one small server among many people. And programs that only compute run 6 to 24 times slower in the page.</li>
-        <li><b>No partnership</b> fullstatic has no connection with AWS, Azure or Google Cloud. The names belong to their owners.</li>
+        <li><b>No partnership</b> fullstatic has no connection with AWS, Azure or Google Cloud, or with the agents above. Names and logos belong to their owners.</li>
       </ul>
     </details>
   </section>
@@ -161,10 +161,17 @@
 
   <section class="band" id="start">
     <h2>Start with your agent</h2>
-    <p>New apps come with instructions for coding agents, so Claude Code, Codex, Cursor and others know what to do. Paste this, and end it with your idea.</p>
-    <div class="code prompt">
-      <pre tabindex="0">Make a new app with fullstatic: run <b>npx https://iandraves.github.io/fullstatic/cli init my-app</b>, and read my-app/AGENTS.md before you write any code. Then build this: </pre>
-      <button class="copy">Copy</button>
+    <p>Say what you want, copy the prompt, and paste it into Claude Code, opencode, Codex, Cursor or any other coding agent. It sets everything up and writes the app.</p>
+    <div class="prompt">
+      <div class="idea">
+        <label for="idea">What do you want to build?</label>
+        <textarea id="idea" rows="3" maxlength="4000" placeholder="An app that turns photos of receipts into a list of what I spent"></textarea>
+        <button id="copy-prompt">Copy the prompt</button>
+      </div>
+      <div class="ask">
+        <h3>What your agent gets</h3>
+        <p id="ask">Make a new app with fullstatic: run <code>npx https://iandraves.github.io/fullstatic/cli init my-app</code>, and read my-app/AGENTS.md before you write any code. <b id="wish">Then ask me what to build.</b></p>
+      </div>
     </div>
     <div class="samples" id="samples"></div>
     <div class="code hand">

@@ -5,10 +5,11 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { docs, GITHUB, text } from "./docs.mjs";
+import { logo } from "./logos.js";
 
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 const out = "site/dist", DEMOS = { "build-server": "demo", opencode: "opencode", "question-a-csv": "csv" };
-const FILES = ["home.css", "site.css", "docs.css", "docs.js", "static.png", "fullstatic.woff2", "icon.svg", "icon.png"];
+const FILES = ["home.css", "site.css", "docs.css", "docs.js", "static.png", "grain.png", "fullstatic.woff2", "icon.svg", "icon.png"];
 mkdirSync(out, { recursive: true });
 
 // "page" as an argument leaves out what takes long, for work on the page itself.
@@ -35,7 +36,7 @@ cpSync("site/pictures", `${out}/pictures`, { recursive: true });
 mkdirSync(`${out}/docs`, { recursive: true });
 const plain = text();
 for (const [name, content] of Object.entries(plain)) writeFileSync(`${out}/${name}`, content);
-writeFileSync(`${out}/index.html`, readFileSync("site/index.html", "utf8").replaceAll("%GITHUB%", GITHUB));
+writeFileSync(`${out}/index.html`, readFileSync("site/index.html", "utf8").replaceAll("%GITHUB%", GITHUB).replace(/%logo (\w+)%/g, (_, name) => logo(name)));
 writeFileSync(`${out}/docs.html`, docs());
 
 const offline = ["./", "docs.html", "page.js", "terminal.js", ...FILES, ...Object.keys(plain), ...readdirSync("site/pictures").map((f) => `pictures/${f}`)];

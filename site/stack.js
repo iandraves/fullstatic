@@ -4,7 +4,7 @@ import { crash, deploy, request, shell, tested, warm } from "./engine.js";
 import { LAYERS } from "./layers.js";
 import { LIVE } from "./live.js";
 import { createScene } from "./scene.js";
-import { PICTURE } from "./shapes.js";
+import { KEY, PICTURE } from "./shapes.js";
 
 const canHover = matchMedia("(hover: hover)");
 const beside = matchMedia("(min-width: 1120px) and (min-aspect-ratio: 11/10), (min-width: 900px) and (min-aspect-ratio: 6/5)");
@@ -58,10 +58,26 @@ function over4(w, h, [[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
     (x1 - x0 + g * x1) / w, (y1 - y0 + g * y1) / w, 0, g / w, (x3 - x0 + k * x3) / h, (y3 - y0 + k * y3) / h, 0, k / h, 0, 0, 1, 0, x0, y0, 0, 1,
   ]})`;
 }
-function onFrame({ outlines, starts, heights, tie, over: [px, py], faces }) {
+/** Deploy, as it is written on its key. It lies flat, so the letters are longer than usual, as on a road. */
+function label(g, w, h) {
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = "#0a0a0b";
+  g.font = "400 200px fullstatic, ui-monospace, monospace";
+  const text = g.measureText("Deploy").width, icon = 104, gap = 56, tall = 1.6, wide = w * 0.84 / (icon + gap + text);
+  g.setTransform(wide, 0, 0, tall * wide, (w - wide * (icon + gap + text)) / 2, h / 2 + 70 * tall * wide);
+  g.beginPath();
+  g.moveTo(0, -140);
+  g.lineTo(icon, -70);
+  g.lineTo(0, 0);
+  g.fill();
+  g.fillText("Deploy", icon + gap, 0);
+  g.resetTransform();
+}
+function onFrame({ outlines, starts, heights, tie, key, faces }) {
   const dx = stack.offsetLeft, up = stack.offsetTop;
   const inside = (corners) => corners.map(([x, y]) => [x + dx, y + up]);
-  if (!play.classList.contains("away")) play.style.transform = `translate(${Math.round(px + dx)}px, ${Math.round(py + up)}px) translate(-50%, -50%)`;
+  if (!play.classList.contains("away")) play.style.transform = over4(KEY.w * 100, KEY.d * 100, inside(key));
   for (const { i, box, w, h } of screens) box.style.transform = over4(w, h, inside(faces[i]));
   if (mode === "narrow") return;
   const x = names.offsetLeft, edge = dx + Math.max(...outlines.flat().map((p) => p[0]));
@@ -94,7 +110,7 @@ const plain = () => {
   document.body.classList.add("flat");
   const nothing = () => {};
   return {
-    picked: -1, hover: nothing, focus: nothing, peek: nothing, call: nothing, live: nothing, layout: nothing, steady: nothing, flash: nothing, wake: nothing,
+    picked: -1, rise: nothing, write: nothing, hover: nothing, focus: nothing, peek: nothing, call: nothing, live: nothing, layout: nothing, steady: nothing, flash: nothing, wake: nothing,
     pick(i) { this.picked = i; },
     async set(i, state, { note } = {}) { onState(i, state, note); },
   };
@@ -107,6 +123,7 @@ const make = () => {
   try {
     return createScene(stack, LAYERS, {
       background: BACK,
+      key: label,
       onFrame,
       onState,
       onPick: press,
@@ -114,6 +131,7 @@ const make = () => {
       onHover(i) {
         over = i;
         light();
+        lift(i === APP);
       },
     });
   } catch (e) {
@@ -306,16 +324,21 @@ $("bug").onclick = async ({ currentTarget: b }) => {
   await request("api/bug", { method: "POST" }).catch(() => {});
   b.disabled = false;
 };
-// Deploy stays where it is while the pointer is on it, and a press counts wherever the pointer is let go.
-play.onpointerenter = play.onfocus = () => {
-  scene.steady(true);
-  if (!busy && !live) scene.peek(true);
+/** Deploy comes up when the pointer is on it, or anywhere on its slab. Meanwhile, the stack does not move. */
+function lift(on) {
+  if (!scene) return;
+  scene.steady(on);
+  scene.rise(on ? 1.45 : 1);
+  scene.peek(on && !busy && !live);
+}
+play.onpointerenter = () => lift(true);
+play.onfocus = () => play.matches(":focus-visible") && lift(true);
+play.onpointerleave = play.onblur = () => lift(false);
+// A press counts wherever the pointer is let go.
+play.onpointerdown = (e) => {
+  play.setPointerCapture(e.pointerId);
+  scene.rise(0.4);
 };
-play.onpointerleave = play.onblur = () => {
-  scene.steady(false);
-  scene.peek(false);
-};
-play.onpointerdown = (e) => play.setPointerCapture(e.pointerId);
 play.onpointerup = play.onclick = () => void start();
 
 $("crash").onclick = async ({ currentTarget: b }) => {
@@ -333,6 +356,9 @@ $("crash").onclick = async ({ currentTarget: b }) => {
 };
 lay();
 new ResizeObserver(lay).observe(document.documentElement);
-void document.fonts.ready.then(lay);
+void document.fonts.load("20px fullstatic").then(() => {
+  scene.write();
+  lay();
+});
 // Most of the time that a first visit takes is the download, so it begins while people read.
 if (canHover.matches) addEventListener("load", () => setTimeout(warm, 1500));

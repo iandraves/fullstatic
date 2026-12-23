@@ -1,17 +1,17 @@
-// The page's own typeface. As on a television, a letter is a stack of lines, and each line can be anywhere from left to right.
-// Letters are drawn as shapes, and cut into lines here. Two axes: TEAR pulls the lines apart, and LINE says how thick they are.
-// `node site/type.mjs` writes site/fullstatic.woff2.
+// The page's own typeface. Letters are written down as shapes, and turned into outlines here.
+// `node site/type.mjs` writes site/fullstatic.woff2, and site/grain.png, which fills the large headings.
 import { writeFileSync } from "node:fs";
-import { brotliCompressSync, constants } from "node:zlib";
+import { brotliCompressSync, constants, crc32, deflateSync } from "node:zlib";
 import { font } from "../src/font.ts";
+import { GRAIN, grain } from "./grain.js";
 
-/** Units per em, and per line: 14 lines for a capital, 10 for a small letter, 4 below. */
-const EM = 1000, PITCH = 50, BAR = 36;
+/** Units per em, and per step of height: 14 steps for a capital, 10 for a small letter, 4 below. */
+const EM = 1000, PITCH = 50;
 /** The stem of a letter, and the room beside it */
 const S = 122, SIDE = 46;
 
-// ── Shapes: x in units, y in lines from the baseline up. Each one says whether a point is inside. ──
-/** A box with elliptic corners, whose radii are in lines: top left, top right, bottom right, bottom left. */
+// ── Shapes: x in units, y in steps from the baseline up. Each one says whether a point is inside. ──
+/** A box with elliptic corners, whose radii are in steps: top left, top right, bottom right, bottom left. */
 const box = (x0, y0, x1, y1, [tl = 0, tr = tl, br = tl, bl = br] = []) => (x, y) => {
   if (x < x0 || x > x1 || y < y0 || y > y1) return false;
   const left = x < (x0 + x1) / 2, up = y > (y0 + y1) / 2, r = up ? left ? tl : tr : left ? bl : br;
@@ -115,76 +115,87 @@ const LETTERS = {
 /** Slanted letters stand closer to their neighbors, and so does what is short. */
 const NARROW = { v: 18, w: 18, x: 18, y: 18, A: 14, V: 14, W: 14, X: 18, Y: 10, T: 18, k: 34, K: 34, r: 34, f: 26, t: 26, L: 34, F: 34, 7: 34, ".": 44 };
 
-/** How far each line is pulled aside at TEAR 100. All letters of a line go together, as they would on a screen. */
-const tear = (row) => Math.round(230 * Math.sin(row * 0.9 + 1.2) * Math.sin(row * 0.37 + 0.4) + 120 * Math.sin(row * 12.9898 * 7));
-
-const glyphs = new Map([[32, []]]), widths = new Map([[0, 500], [32, 260]]), rows = new Map([[32, []]]);
-for (const [letter, [w, inside]] of Object.entries(LETTERS)) {
-  const code = letter.charCodeAt(0), side = SIDE - (NARROW[letter] ?? 0) + (NARROW[letter] ? 6 : 0), bars = [], at = [];
-  for (let row = -4; row < 16; row++) {
-    const y = row * PITCH + (PITCH - BAR) / 2;
-    for (let x = -1, from; x <= w + 1; x++) {
-      const on = x >= 0 && x <= w && inside(x, row + 0.5);
-      if (on) from ??= x;
-      else if (from !== undefined) {
-        bars.push([[from + side, y], [from + side, y + BAR], [x - 1 + side, y + BAR], [x - 1 + side, y]]);
-        at.push(row);
-        from = undefined;
-      }
-    }
+// ── Outlines: walk around each shape, inside on the right, and keep only the points that matter. ──
+const GRID = 5;
+/** Where the edge of a shape lies between a point inside and one outside. */
+const edge = (inside, [ax, ay], [bx, by]) => {
+  for (let k = 0; k < 9; k++) {
+    const x = (ax + bx) / 2, y = (ay + by) / 2;
+    if (inside(x, y / PITCH)) [ax, ay] = [x, y]; else [bx, by] = [x, y];
   }
-  glyphs.set(code, bars);
-  rows.set(code, at);
-  widths.set(code, w + 2 * side);
+  return [(ax + bx) / 2, (ay + by) / 2];
+};
+function outlines([w, inside]) {
+  // The grid lies between the numbers that shapes are made of, so that no edge runs along it.
+  const at = ([i, j]) => [i * GRID - 6.85, j * GRID - 4 * PITCH - 6.85], on = ([i, j]) => { const [x, y] = at([i, j]); return inside(x, y / PITCH); };
+  /** For each place where an outline crosses the grid: the point there, and the place where it goes on */
+  const next = new Map();
+  for (let i = 0; i * GRID < w + 20; i++) for (let j = 0; j * GRID < 21 * PITCH; j++) {
+    const cell = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]], is = cell.map(on), into = [], out = [];
+    cell.forEach((a, k) => {
+      const b = cell[(k + 1) % 4], was = is[k];
+      if (was === is[(k + 1) % 4]) return;
+      const name = [a, b].map(String).sort().join(), point = was ? edge(inside, at(a), at(b)) : edge(inside, at(b), at(a));
+      (was ? out : into).push([name, point]);
+    });
+    out.forEach(([name, point], k) => next.set(name, [point, into[into.length > 1 && is[0] ? 1 - k : k][0]]));
+  }
+  const found = [];
+  while (next.size) {
+    const loop = [];
+    for (let [k] = next.keys(); next.has(k);) {
+      const [point, to] = next.get(k);
+      next.delete(k);
+      loop.push(point);
+      k = to;
+    }
+    found.push(corners(simple(loop)));
+  }
+  return found.filter((l) => l.length > 2).map((l) => l.map((p) => p.map(Math.round)));
 }
-
-// ── What makes it a variable font ──
-const AXES = [["TEAR", 0, 0, 100], ["LINE", 25, 72, 100]];
-const u16 = (n) => [n >> 8 & 255, n & 255], u32 = (n) => [...u16(n >>> 16), ...u16(n)];
-const tagged = (s) => [...s].map((c) => c.charCodeAt(0));
-/** Differences for all points of a glyph, packed: runs of zeros, or of 16-bit numbers. */
-const packed = (list) => {
-  const out = [];
-  for (let i = 0; i < list.length;) {
-    let n = 1;
-    while (n < 64 && i + n < list.length && (list[i + n] === 0) === (list[i] === 0)) n++;
-    if (list[i] === 0) out.push(0x80 | n - 1);
-    else out.push(0x40 | n - 1, ...list.slice(i, i + n).flatMap(u16));
-    i += n;
+/** Leaves out points that are less than a unit off the line between others. */
+function simple(loop) {
+  const off = ([x, y], [ax, ay], [bx, by]) => Math.abs((bx - ax) * (ay - y) - (ax - x) * (by - ay)) / (Math.hypot(bx - ax, by - ay) || 1);
+  const part = (from, to) => {
+    let far = 0.9, at = 0;
+    for (let i = from + 1; i < to; i++) {
+      const d = off(loop[i], loop[from], loop[to % loop.length]);
+      if (d > far) [far, at] = [d, i];
+    }
+    return at ? [...part(from, at), ...part(at, to)] : [loop[from]];
+  };
+  const start = loop.reduce((m, p, i) => p[0] + p[1] < loop[m][0] + loop[m][1] ? i : m, 0);
+  loop = [...loop.slice(start), ...loop.slice(0, start)];
+  const half = loop.reduce((m, p, i) => Math.hypot(p[0] - loop[0][0], p[1] - loop[0][1]) > Math.hypot(loop[m][0] - loop[0][0], loop[m][1] - loop[0][1]) ? i : m, 0);
+  return [...part(0, half), ...part(half, loop.length)];
+}
+/** The grid cuts a sharp corner a little. This puts it back where the two edges meet. */
+function corners(loop) {
+  const out = [...loop];
+  for (let i = 0; i < out.length && out.length > 3; i++) {
+    const [a, b, c, d] = [0, 1, 2, 3].map((k) => out[(i + k) % out.length]), long = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (long(b, c) > GRID * 1.6 || long(a, b) < GRID * 3 || long(c, d) < GRID * 3) continue;
+    const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], d[0] - c[0], d[1] - c[1]], turn = ux * vy - uy * vx;
+    if (Math.abs(turn) < 0.2 * long(a, b) * long(c, d)) continue;
+    const t = ((c[0] - a[0]) * vy - (c[1] - a[1]) * vx) / turn, meet = [a[0] + ux * t, a[1] + uy * t];
+    if (long(meet, b) > GRID * 2) continue;
+    out[(i + 1) % out.length] = meet;
+    out.splice((i + 2) % out.length, 1);
   }
   return out;
-};
-const variations = [...glyphs.keys()].sort((a, b) => a - b).map((code) => {
-  const at = rows.get(code);
-  if (!at.length) return [];
-  const points = at.length * 4, still = Array(points + 4).fill(0), end = [0, 0, 0, 0];
-  const grow = (by) => [...at.flatMap(() => [-by, by, by, -by]), ...end];
-  const tuples = [
-    [[0x4000, 0], [...at.flatMap((row) => Array(4).fill(tear(row))), ...end], still],
-    [[0, -0x4000], still, grow(-12)],
-    [[0, 0x4000], still, grow(8)],
-  ].map(([peak, x, y]) => ({ peak, data: [...packed(x), ...packed(y)] }));
-  const heads = tuples.flatMap(({ peak, data }) => [...u16(data.length), ...u16(0x8000), ...peak.flatMap((p) => u16(p))]);
-  // One set of point numbers for all: "every point".
-  const bytes = [...u16(0x8000 | tuples.length), ...u16(4 + heads.length), ...heads, 0, ...tuples.flatMap((t) => t.data)];
-  while (bytes.length % 4) bytes.push(0);
-  return bytes;
-});
-let to = 0;
-const offsets = [0, 0, ...variations.map((v) => to += v.length)];
-const gvar = [...u16(1), 0, 0, ...u16(AXES.length), 0, 0, ...u32(20 + offsets.length * 4), ...u16(offsets.length - 1), ...u16(1), ...u32(20 + offsets.length * 4), ...offsets.flatMap(u32), ...variations.flat()];
-const fvar = [...u16(1), 0, 0, ...u16(16), ...u16(2), ...u16(AXES.length), ...u16(20), 0, 0, ...u16(AXES.length * 4 + 4),
-  ...AXES.flatMap(([tag, ...at], i) => [...tagged(tag), ...at.flatMap((n) => u32(n * 65536)), 0, 0, ...u16(256 + i)])];
-const NAMES = [[1, "fullstatic"], [2, "Regular"], [3, "fullstatic"], [4, "fullstatic"], [5, "Version 1.0"], [6, "fullstatic"], ...AXES.map(([tag], i) => [256 + i, tag])];
-let read = 0;
-const name = [0, 0, ...u16(NAMES.length), ...u16(6 + NAMES.length * 12),
-  ...NAMES.flatMap(([id, s]) => { const entry = [3, 1, 0x409, id, s.length * 2, read].flatMap(u16); read += s.length * 2; return entry; }),
-  ...NAMES.flatMap(([, s]) => tagged(s).flatMap(u16))];
+}
 
-const sfnt = font("fullstatic", EM, 760, 240, (code) => widths.get(code), glyphs, { gvar: Uint8Array.from(gvar), fvar: Uint8Array.from(fvar), name: Uint8Array.from(name) });
+const glyphs = new Map([[32, []]]), widths = new Map([[0, 500], [32, 260]]);
+for (const [letter, shape] of Object.entries(LETTERS)) {
+  const code = letter.charCodeAt(0), side = SIDE - (NARROW[letter] ? NARROW[letter] - 6 : 0);
+  glyphs.set(code, outlines(shape).map((o) => o.map(([x, y]) => [x + side, y])));
+  widths.set(code, shape[0] + 2 * side);
+}
+const sfnt = font("fullstatic", EM, 760, 240, (code) => widths.get(code), glyphs);
 
 // ── WOFF2: the same tables, compressed together ──
-const KNOWN = { cmap: 0, head: 1, hhea: 2, hmtx: 3, maxp: 4, name: 5, "OS/2": 6, post: 7, glyf: 0xc0 | 10, loca: 0xc0 | 11, fvar: 47, gvar: 48 };
+const u16 = (n) => [n >> 8 & 255, n & 255], u32 = (n) => [...u16(n >>> 16), ...u16(n)], tagged = (s) => [...s].map((c) => c.charCodeAt(0));
+const KNOWN = { cmap: 0, head: 1, hhea: 2, hmtx: 3, maxp: 4, name: 5, "OS/2": 6, post: 7, glyf: 0xc0 | 10, loca: 0xc0 | 11 };
 const v = new DataView(sfnt.buffer), tables = Array.from({ length: v.getUint16(4) }, (_, i) => {
   const e = 12 + i * 16;
   return { tag: String.fromCharCode(...sfnt.slice(e, e + 4)), data: sfnt.slice(v.getUint32(e + 8), v.getUint32(e + 8) + v.getUint32(e + 12)) };
@@ -197,3 +208,21 @@ writeFileSync(new URL("fullstatic.woff2", import.meta.url), Buffer.concat([Buffe
   ...tagged("wOF2"), ...u32(0x10000), ...u32(length + pad), ...u16(tables.length), 0, 0, ...u32(sfnt.length), ...u32(body.length), ...u16(1), 0, 0, ...u32(0), ...u32(0), ...u32(0), ...u32(0), ...u32(0), ...list,
 ]), body, Buffer.alloc(pad)]));
 console.log(`${glyphs.size} characters, ${(length / 1024).toFixed(1)} KB`);
+
+// ── The picture ──
+const chunk = (type, data) => {
+  const body = Buffer.concat([Buffer.from(type), data]), n = Buffer.alloc(4), sum = Buffer.alloc(4);
+  n.writeUInt32BE(data.length);
+  sum.writeUInt32BE(crc32(body));
+  return Buffer.concat([n, body, sum]);
+};
+const { w, h } = GRAIN, gray = grain(1), shades = [...new Set(gray)].sort((a, b) => a - b);
+// Four bits for each grain, which say what shade it has.
+const dots = Buffer.concat(Array.from({ length: h }, (_, y) => Buffer.from([0, ...Array.from({ length: w / 2 }, (_, x) => shades.indexOf(gray[y * w + 2 * x]) << 4 | shades.indexOf(gray[y * w + 2 * x + 1]))])));
+writeFileSync(new URL("grain.png", import.meta.url), Buffer.concat([
+  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+  chunk("IHDR", Buffer.from([...u32(w), ...u32(h), 4, 3, 0, 0, 0])),
+  chunk("PLTE", Buffer.from(shades.flatMap((s) => [s, s, s]))),
+  chunk("IDAT", deflateSync(dots, { level: 9 })),
+  chunk("IEND", Buffer.alloc(0)),
+]));

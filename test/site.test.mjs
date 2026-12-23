@@ -152,14 +152,34 @@ test("the page keeps its own files, and leaves the demos to their own service wo
   await page.context().close();
 });
 
-test("a browser that refuses service workers gets a reason, in the page and in every app", long, async () => {
-  const { page } = await open({ serviceWorkers: "block" });
+test("a browser that refuses service workers runs all of it", long, async () => {
+  const context = await browser.newContext({ viewport: { width: 1017, height: 1080 } });
+  // Browsers inside other apps say this, for example.
+  await context.addInitScript(() => { ServiceWorkerContainer.prototype.register = () => Promise.reject(new TypeError("Failed to register a ServiceWorker: An unknown error occurred when fetching the script.")); });
+  context.setDefaultTimeout(30_000 * slow);
+  const page = await context.newPage(), problems = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  await page.goto(url);
   await page.click("#deploy");
-  await page.locator("#trouble", { hasText: "This browser blocks service workers here." }).waitFor();
+  await page.locator("#news", { hasText: "Started in" }).waitFor();
+  await page.click("#bug");
+  await page.locator("#news", { hasText: "of 3,999 tests fail" }).waitFor();
+  assert.equal(await page.textContent("#trouble"), "");
+  for (const [app, text] of [["demo/", "3,999 tests"], ["csv/", "CSV"]]) {
+    await page.goto(url + app);
+    await page.frameLocator("iframe").getByText(text).first().waitFor();
+  }
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test("an app that does not load says so, and Deploy can be pressed again", long, async () => {
+  const { page } = await open();
+  await page.route("**/demo/**", (r) => r.abort());
+  await page.click("#deploy");
+  await page.locator("#trouble", { hasText: /\w/ }).waitFor();
   await page.locator("#deploy", { hasText: /^Deploy$/ }).waitFor();
   assert.ok(await page.evaluate(() => document.querySelector("#trouble").getBoundingClientRect().bottom <= innerHeight));
-  await page.goto(`${url}demo/`);
-  await page.getByText("This browser blocks service workers here.").waitFor();
   await page.context().close();
 });
 
@@ -253,16 +273,43 @@ test("the costs add up, on the page and in the README", long, async () => {
   for (const cloud of CLOUDS) {
     const [machines, files] = sums[cloud.name].map(dollars);
     assert.deepEqual([rent(cloud, 10_000, 10), send(cloud, 10_000)].map(dollars), [machines, files]);
-    assert.deepEqual(await row(cloud.name), [machines, files]);
+    assert.deepEqual(await row(cloud.name), [machines]);
     assert.ok(readme.includes(`| ${cloud.name} | ${machines} | ${files} |`), `${cloud.name} in the README`);
   }
+  // The page's own row has the highest of the three.
+  assert.deepEqual(await row("fullstatic"), [dollars(sums["Google Cloud"][1])]);
   await page.locator("#cost button", { hasText: "100,000" }).click();
   await page.locator("#cost button", { hasText: "40" }).click();
-  assert.deepEqual(await row("AWS"), ["$158,000", "$290"]);
+  assert.deepEqual([await row("AWS"), await row("fullstatic")], [["$158,000"], ["$386"]]);
   await page.locator("#cost summary").click();
   assert.equal(await page.locator("#prices a").count(), 6);
   assert.equal(await page.locator("#apps").textContent(), "1,000");
   assert.deepEqual(problems, []);
+  await page.context().close();
+});
+
+test("the prompt takes in the idea, and copies all of it", long, async () => {
+  const { page } = await open();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const copied = async () => {
+    await page.click("#copy-prompt");
+    await page.locator("#copy-prompt", { hasText: "Copied" }).waitFor();
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  const start = "Make a new app with fullstatic: run npx https://iandraves.github.io/fullstatic/cli init my-app, and read my-app/AGENTS.md before you write any code. ";
+  assert.equal(await copied(), `${start}Then ask me what to build.`);
+  await page.fill("#idea", "  A quiz\nabout <b>birds</b> ");
+  assert.equal(await copied(), `${start}Then build this: A quiz\nabout <b>birds</b>`);
+  await page.context().close();
+});
+
+test("both sides of the demos end at the same height, at every width", long, async () => {
+  const { page } = await open();
+  for (const width of [960, 1017, 1290, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [a, b] = await page.evaluate(() => ["#screen", "#channels"].map((q) => { const { top, bottom } = document.querySelector(q).getBoundingClientRect(); return [top, bottom].map(Math.round); }));
+    assert.deepEqual(a, b, `${width}`);
+  }
   await page.context().close();
 });
 

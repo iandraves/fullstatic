@@ -1,31 +1,36 @@
-// What it costs: for each cloud a bar of static, which is machines that you rent, over a clear line, which is files that you send.
+// What it costs: for each cloud a bar of static, which is machines that you rent. Under them, fullstatic: a clear line, which is files that you send.
 import { $, calm, el } from "./dom.js";
+import { logo } from "./logos.js";
 import { CHECKED, CLOUDS, dollars, rent, send } from "./prices.js";
 import { own, snow } from "./snow.js";
 
 const picked = { people: 10_000, hours: 10 };
 /** What is on the screen now. It follows what was picked. */
 let shown, frame;
-const sums = () => CLOUDS.map((c) => [rent(c, picked.people, picked.hours), send(c, picked.people)]);
+/** The machines of each cloud, and last the files, from the cloud that asks the most for them */
+const sums = () => [...CLOUDS.map((c) => rent(c, picked.people, picked.hours)), Math.max(...CLOUDS.map((c) => send(c, picked.people)))];
 
-const rows = CLOUDS.map((cloud, n) => {
-  const row = el("li", {
-    innerHTML: `<h3>${cloud.name}</h3><p><b></b> to rent the machines</p><canvas aria-hidden="true"></canvas><p><i></i><b></b> to send the files</p>`,
-  });
-  $("bars").append(row);
-  const [machines, files] = row.querySelectorAll("b"), line = row.querySelector("i");
-  /** How long a sum is, next to the highest one */
-  const part = (sum) => sum / Math.max(...shown.map(([r]) => r));
-  const bar = snow(row.querySelector("canvas"), (w) => {
-    const end = Math.round(part(shown[n][0]) * w);
+const part = (sum) => sum / Math.max(...shown.slice(0, -1));
+const row = (id, name, html) => {
+  const li = el("li", { className: id, innerHTML: `<h3>${logo(id)}${name}</h3>${html}` });
+  $("bars").append(li);
+  return li;
+};
+const rows = CLOUDS.map(({ id, name }, n) => {
+  const li = row(id, name, '<p><b></b> to rent the machines</p><canvas aria-hidden="true"></canvas>'), sum = li.querySelector("b");
+  const bar = snow(li.querySelector("canvas"), (w) => {
+    const end = Math.round(part(shown[n]) * w);
     return (x, y, i) => x < end && own(i) < 0.86 ? 0.8 : 0;
   });
   return () => {
-    machines.textContent = dollars(shown[n][0]);
-    files.textContent = dollars(shown[n][1]);
-    line.style.width = `${part(shown[n][1]) * 100}%`;
+    sum.textContent = dollars(shown[n]);
     bar.lay(0.2);
   };
+});
+const ours = row("fullstatic", "fullstatic", "<p><b></b> to send the files, at most</p><i></i><p>That is what the most expensive of the three asks for it. On GitHub Pages it is free.</p>");
+rows.push(() => {
+  ours.querySelector("b").textContent = dollars(shown.at(-1));
+  ours.querySelector("i").style.width = `${part(shown.at(-1)) * 100}%`;
 });
 const draw = (values) => {
   shown = values;
@@ -38,9 +43,9 @@ function change() {
   cancelAnimationFrame(frame);
   if (calm.matches) return draw(to);
   frame = requestAnimationFrame(function step(now) {
-    const part = Math.min(1, Math.max(0, now - start) / 600), eased = 1 - (1 - part) ** 3;
-    draw(part === 1 ? to : to.map((pair, n) => pair.map((v, k) => from[n][k] + (v - from[n][k]) * eased)));
-    if (part < 1) frame = requestAnimationFrame(step);
+    const done = Math.min(1, Math.max(0, now - start) / 600), eased = 1 - (1 - done) ** 3;
+    draw(done === 1 ? to : to.map((v, n) => from[n] + (v - from[n]) * eased));
+    if (done < 1) frame = requestAnimationFrame(step);
   });
 }
 for (const group of $("cost").querySelectorAll(".switch")) group.onclick = ({ target }) => {

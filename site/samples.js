@@ -14,6 +14,22 @@ document.addEventListener("click", async (e) => {
   }
   setTimeout(() => { button.textContent = "Copy"; }, 1600);
 });
+// The prompt for an agent takes in what people type.
+const idea = $("idea"), wish = $("wish"), copy = $("copy-prompt"), empty = wish.textContent;
+idea.oninput = () => {
+  const text = idea.value.trim();
+  wish.textContent = text ? `Then build this: ${text}` : empty;
+};
+copy.onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("ask").textContent);
+    copy.textContent = "Copied. Now paste it into your agent";
+  } catch {
+    getSelection().selectAllChildren($("ask"));
+    copy.textContent = "Selected. Copy it from there";
+  }
+  setTimeout(() => { copy.textContent = "Copy the prompt"; }, 4000);
+};
 for (const pre of document.querySelectorAll("pre[data-lang]")) pre.innerHTML = html(pre.textContent, pre.dataset.lang);
 
 /** Shows the letters of a sample one after another. All of it is there from the start, so nothing moves. */
