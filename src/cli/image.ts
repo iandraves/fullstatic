@@ -141,7 +141,13 @@ export async function buildImage(
       backend: { kind: "direct" },
     }, restore, log: () => {},
   });
-  const snap = async () => encodeSnapshot(await vm.snapshot({ dropCaches: true }));
+  const snap = async () => {
+    // Right after a COPY, for example, the last packets may still be on their way. That passes within milliseconds.
+    for (let wait = 5; ; wait *= 2) try { return encodeSnapshot(await vm.snapshot({ dropCaches: true })); } catch (e) {
+      if (wait > 5000 || !/in flight|did not park/.test((e as Error).message)) throw e;
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  };
   const run = async (command: string, s: { env: Record<string, string>; workdir: string; user: string }, line: number) => {
     let output = "";
     const p = await vm.spawn("sh", ["-c", `exec 2>&1\n${command}`], { cwd: s.workdir, env: s.env, user: s.user, pty: false });
