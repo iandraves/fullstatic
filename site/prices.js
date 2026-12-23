@@ -33,6 +33,8 @@ export const PROCESSORS = 1, MEMORY = 2, DOWNLOAD = 0.033, REQUESTS = 60;
 
 const above = (amount, free = 0) => Math.max(0, amount - free);
 
+/** Dollars for an hour of one machine */
+export const hourly = ({ machine: m }) => PROCESSORS * m.cpu + MEMORY * m.memory;
 /** Dollars a month, for people who each use their machine for some hours. */
 export const rent = ({ machine: m }, people, hours) =>
   above(people * hours * PROCESSORS, m.freeCpu) * m.cpu + above(people * hours * MEMORY, m.freeMemory) * m.memory;

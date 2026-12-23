@@ -230,23 +230,28 @@
 .proof { display: grid; gap: 22px; margin-top: 52px; }
 .proof blockquote { margin: 16px 0; padding-left: 16px; border-left: 3px solid #fff; color: #fff; }
 .proof p { color: var(--text); }
+.proof h3 + p { margin-top: 12px; }
+.proof .do { margin-top: 22px; }
 
 /* Costs: static is what you rent, and the clear line is what you send */
 .picks { display: flex; flex-wrap: wrap; gap: 20px 40px; margin-top: 34px; }
 .picks span { color: var(--quiet); font-size: 13.5px; }
-.picks .switch { display: flex; margin-top: 8px; }
-.bars { margin-top: 44px; }
+.picks .switch { display: flex; width: fit-content; margin-top: 8px; }
+.bill { margin-top: 44px; }
+.bars { margin-top: 16px; }
 .bars li { display: grid; grid-template-columns: 230px 1fr; align-items: baseline; padding: 24px 0 26px; border-top: 1px solid var(--line); }
 .bars h3 { display: flex; align-items: center; gap: 14px; }
 .bars .logo { width: 34px; height: 34px; }
 .bars > li > :not(h3) { grid-column: 2; }
-.bars canvas { display: block; width: 100%; height: 40px; margin: 10px 0 0; }
+.bars .why { margin-top: 6px; font-size: 14px; color: var(--quiet); }
+.bars canvas { display: block; width: 100%; height: 24px; margin: 14px 0 0; }
 .bars p { color: var(--text); }
 .bars b { font: 400 40px/1 var(--type); color: #fff; }
 .bars .fullstatic { padding-inline: 24px; margin-inline: -24px; border: 0; background: #fff; color: #0a0a0b; }
 .bars .fullstatic :is(b, p) { color: inherit; }
+.bars .less { font-weight: 600; }
 /* As long as its sum, next to the bars. That is seldom more than a dot. */
-.bars i { min-width: 5px; height: 40px; margin: 10px 0 12px; background: #0a0a0b; }
+.bars i { min-width: 5px; height: 24px; margin: 14px 0 12px; background: #0a0a0b; }
 details { margin-top: 14px; }
 summary { width: fit-content; padding: 10px 0; font-weight: 600; cursor: pointer; }
 summary:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -338,7 +343,7 @@ summary:hover { text-decoration: underline; text-underline-offset: 4px; }
   .docs { grid-template-columns: repeat(3, 1fr); }
 }
 @media (max-width: 719px) {
-  .switch { display: flex; }
+  .switch, .picks .switch { display: flex; width: auto; }
   .picks > div { flex: 1 1 100%; }
   .wall div { height: 520px; }
   .wall ul { gap: 32px; }

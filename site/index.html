@@ -98,11 +98,13 @@
       <li><b>A Linux that it may break</b> Commands run in the app's own machine, apart from your computer. After <code>rm -rf /*</code> a new one takes over in under a second.</li>
     </ul>
     <div class="proof">
-      <a class="screen" href="csv/" target="_blank"><img src="pictures/question-a-csv.webp" alt="The app: saved queries and tables on the left, a query, its chart and its rows beside it on the right" width="1280" height="800" loading="lazy"></a>
+      <a class="screen" href="csv/" target="_blank"><img src="pictures/csv-explorer.webp" alt="The CSV explorer: saved queries and tables on the left, a query, its chart and its rows beside it on the right" width="1280" height="800" loading="lazy"></a>
       <div>
-        <h3>One paragraph, one app</h3>
+        <h3>An agent made this app from one prompt</h3>
+        <p>It is a CSV explorer. You drop in a spreadsheet file, ask it questions in SQL, and get tables and charts. This is what Claude was asked for:</p>
         <blockquote>A place to question a CSV file that must not leave my computer. I drop a file on the page and it becomes a table. I write SQL, and see the rows and a simple chart. My queries are saved, and a click runs them again. […]</blockquote>
-        <p>Claude got this and <a href="#start">the prompt below</a>. 17 minutes later the app worked, with 23 tests of its own. Only its look and a click on a column are newer. <a href="https://github.com/iandraves/fullstatic/tree/main/examples/question-a-csv">See the full prompt and the code</a>.</p>
+        <p>17 minutes later the app worked, with 23 tests of its own. Only its look and a click on a column are newer. <a href="https://github.com/iandraves/fullstatic/tree/main/examples/csv-explorer">See the full prompt and the code</a>.</p>
+        <a class="do" href="csv/" target="_blank">Open the CSV explorer</a>
       </div>
     </div>
   </section>
@@ -122,14 +124,15 @@
   </section>
 
   <section class="band" id="cost">
-    <h2>Visitors bring the computers</h2>
-    <p>If everybody gets a Linux machine of their own, a cloud bills you for each hour that one runs. With fullstatic it runs on the visitor's computer, and you pay for sending the files.</p>
+    <h2>Stop renting a computer for every user</h2>
+    <p>Code editors, AI agents and data tools need a Linux machine for each person who uses them. In a cloud, you rent all of these machines by the hour. With fullstatic, each person's own computer does the work, and you pay only for sending them the files.</p>
     <div class="picks">
-      <div><span id="people">People a month</span><div class="switch" role="group" aria-labelledby="people" data-what="people"><button value="1000" aria-pressed="false">1,000</button><button value="10000" aria-pressed="true">10,000</button><button value="100000" aria-pressed="false">100,000</button></div></div>
-      <div><span id="hours">Hours for each</span><div class="switch" role="group" aria-labelledby="hours" data-what="hours"><button value="1" aria-pressed="false">1</button><button value="10" aria-pressed="true">10</button><button value="40" aria-pressed="false">40</button></div></div>
+      <div><span id="people">People who use your app</span><div class="switch" role="group" aria-labelledby="people" data-what="people"><button value="1000" aria-pressed="false">1,000</button><button value="10000" aria-pressed="true">10,000</button><button value="100000" aria-pressed="false">100,000</button></div></div>
+      <div><span id="hours">Hours that each one uses it, a month</span><div class="switch" role="group" aria-labelledby="hours" data-what="hours"><button value="1" aria-pressed="false">1</button><button value="10" aria-pressed="true">10</button><button value="40" aria-pressed="false">40</button></div></div>
     </div>
-    <ul class="bars" id="bars"></ul>
-    <p class="note">US dollars a month, at list prices of <span id="checked"></span>, for 1 processor and 2 GB of memory, after free allowances. Data that people share still needs a server, and long computations are slower in a page than on these machines.</p>
+    <h3 class="bill" id="bill">What you pay each month</h3>
+    <ul class="bars" id="bars" aria-labelledby="bill"></ul>
+    <p class="note">US dollars, at list prices of <span id="checked"></span>, for machines with 1 processor and 2 GB of memory. Free allowances are taken off. Data that people share still needs a server, and long computations are slower in a page than on these machines.</p>
     <details>
       <summary>How this is counted</summary>
       <table class="prices">

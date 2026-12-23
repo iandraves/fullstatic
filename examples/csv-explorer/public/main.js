@@ -111,6 +111,7 @@ function tableItem(table, position) {
   remove.onclick = () => removeTable(table);
   const details = element("details", { open: !(closed.get(table.name) ?? position > 0) },
     element("summary", { title: table.file, data: { key: `t${table.name}` } }, element("code", {}, table.name), element("span", {}, plural(table.rows, "row"))),
+    table.example && element("p", { className: "note" }, "An example, with made-up payments. Drop your own file on this page."),
     element("ul", { className: "columns" }, ...columns),
     ...table.notes.map((note) => element("p", { className: "note" }, note)),
     element("p", { className: "actions" }, show, remove));

@@ -1,6 +1,6 @@
-# Question a CSV
+# CSV explorer
 
-An app that an agent wrote from one paragraph. [Try it](https://iandraves.github.io/fullstatic/csv/).
+Drop in a spreadsheet file, ask it questions in SQL, and get tables and charts. The file never leaves your computer. An agent wrote this app from one prompt. [Try it](https://iandraves.github.io/fullstatic/csv/).
 
 Claude Opus 5.6 got this prompt, with fullstatic 0.1.2:
 
@@ -10,8 +10,8 @@ It also got rules for the test: work in one directory, look up fullstatic only i
 
 The files that every new app starts with, such as `AGENTS.md` and `package.json`, are left out here. Its report also named a bug in fullstatic, which 0.1.3 fixes.
 
-The app was changed once since then: a new look, colours in the SQL, and a click on a column now shows what is in it. Before, the click wrote the column's name into the query. [This is the app as the agent left it](https://github.com/iandraves/fullstatic/tree/fdf38b5/examples/question-a-csv).
+The app was changed once since then: a new name and look, colours in the SQL, and a click on a column now shows what is in it. Before, the click wrote the column's name into the query. [This is the app as the agent left it](https://github.com/iandraves/fullstatic/tree/fdf38b5/examples/question-a-csv).
 
 ```sh
-npm run dev examples/question-a-csv       # in this repository, after npm ci && npm run build
+npm run dev examples/csv-explorer       # in this repository, after npm ci && npm run build
 ```

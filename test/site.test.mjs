@@ -306,7 +306,7 @@ test("the costs add up, on the page and in the README", long, async () => {
     "Google Cloud": [(hours - 240_000 / 3600) * 0.0648 + (2 * hours - 450_000 / 3600) * 0.0072, 230 * 0.12 + 0.24],
   };
   const { page, problems } = await open(), readme = readFileSync(path("../README.md"), "utf8");
-  const row = (name) => page.locator("#bars li", { hasText: name }).locator("b").allTextContents();
+  const row = (name) => page.locator("#bars li", { has: page.locator("h3", { hasText: name }) }).locator("b").allTextContents();
   for (const cloud of CLOUDS) {
     const [machines, files] = sums[cloud.name].map(dollars);
     assert.deepEqual([rent(cloud, 10_000, 10), send(cloud, 10_000)].map(dollars), [machines, files]);
@@ -318,6 +318,9 @@ test("the costs add up, on the page and in the README", long, async () => {
   await page.locator("#cost button", { hasText: "100,000" }).click();
   await page.locator("#cost button", { hasText: "40" }).click();
   assert.deepEqual([await row("AWS"), await row("fullstatic")], [["$158,000"], ["$386"]]);
+  // How a sum comes about: 4,000,000 hours at 0.0395, and 158,000 is 409 times 386.
+  assert.deepEqual(await page.locator("#bars .why").allTextContents(), ["$0.0395", "$0.0494", "$0.0792"].map((price) => `You rent machines for 4,000,000 hours, at ${price} an hour`).concat("You rent nothing, and send 3,300 GB of files"));
+  assert.equal(await page.locator("#bars .less").textContent(), "409 times less than AWS");
   await page.locator("#cost summary").click();
   assert.equal(await page.locator("#prices a").count(), 6);
   assert.equal(await page.locator("#apps").textContent(), "1,000");

@@ -7,7 +7,7 @@ const PATHS = {
   claude: "M21 10.5h3v3h-3v3h-1.5v3H18v-3h-1.5v3H15v-3H9v3H7.5v-3H6v3H4.5v-3H3v-3H0v-3h3v-6h18Zm-15 0h1.5v-3H6Zm10.5 0H18v-3h-1.5z",
   opencode: "M22 24H2V0h20zM17 4.8H7v14.4h10z",
   tests: "M2 2h5v5H2zM9.5 2h5v5h-5zM17 2h5v5h-5zM2 9.5h5v5H2zM17 9.5h5v5h-5zM2 17h5v5H2zM9.5 17h5v5h-5zM17 17h5v5h-5z",
-  fullstatic: "M9.5 0h14v4h-14zM5.5 5h7v4h-7zM.5 10h19v4H.5zM5.5 15h7v4h-7zM5.5 20h7v4h-7z",
+  fullstatic: "M12 2.25l9.75 4.875-9.75 4.875-9.75-4.875zM18.09 10.17L21.75 12 12 16.875 2.25 12l3.66-1.83L12 13.22zM18.09 15.05l3.66 1.825L12 21.75l-9.75-4.875 3.66-1.825L12 18.09z",
 };
 /** A logo as SVG. It has the color of the text beside it. */
 export const logo = (name) => `<svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;

@@ -58,8 +58,8 @@ header {
   padding: 10px 24px;
   border-bottom: 1px solid var(--line);
 }
-header p { margin-left: auto; color: var(--soft); }
-header p button { margin-left: 6px; color: var(--ink); }
+#what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
+#open { margin-left: auto; }
 #menu { display: none; }
 
 /* Queries and tables */
@@ -272,10 +272,8 @@ dialog .actions button { text-decoration: none !important; }
 @media (max-width: 760px) {
   body { display: block; height: auto; min-height: 100dvh; }
   header { flex-wrap: wrap; padding: 10px 16px; gap: 10px; }
-  header p { margin-left: 0; }
-  #invite { display: none; }
-  header h1 { flex: 1 0 100%; }
-  header p button { margin: 0; }
+  header h1, #what { flex: 1 0 100%; white-space: normal; }
+  #open { margin-left: 0; }
   #menu { display: block; }
   nav { display: none; padding: 16px; border: 0; border-bottom: 1px solid var(--line); }
   nav.open { display: flex; }

@@ -5,15 +5,16 @@
   <!-- The page may talk to its own server, which runs in this browser, and to nothing else. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Question a CSV</title>
+  <title>CSV explorer</title>
   <link rel="icon" href="/icon.svg">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header>
-    <h1>Question a CSV</h1>
+    <h1>CSV explorer</h1>
+    <p id="what">Drop in a spreadsheet file, and ask it questions in SQL</p>
     <button id="menu" type="button" aria-expanded="false" aria-controls="rail">Queries and tables</button>
-    <p><span id="invite">Drop a file on this page, or</span> <button id="choose" type="button">Choose a file</button></p>
+    <p id="open"><button id="choose" type="button">Open a file</button></p>
     <input id="file" type="file" accept=".csv,.tsv,.tab,.txt,text/csv,text/tab-separated-values" multiple hidden>
   </header>
 

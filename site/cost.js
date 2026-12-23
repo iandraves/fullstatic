@@ -1,7 +1,7 @@
-// What it costs: for each cloud a bar of static, which is machines that you rent. Under them, fullstatic: a clear line, which is files that you send.
+// What an app costs each month. For each cloud: hours of machines, and a bar of static. Under them fullstatic: files, and a clear line.
 import { $, calm, el } from "./dom.js";
 import { logo } from "./logos.js";
-import { CHECKED, CLOUDS, dollars, rent, send } from "./prices.js";
+import { CHECKED, CLOUDS, DOWNLOAD, dollars, hourly, rent, send } from "./prices.js";
 import { own, snow } from "./snow.js";
 
 const picked = { people: 10_000, hours: 10 };
@@ -10,6 +10,7 @@ let shown, frame;
 /** The machines of each cloud, and last the files, from the cloud that asks the most for them */
 const sums = () => [...CLOUDS.map((c) => rent(c, picked.people, picked.hours)), Math.max(...CLOUDS.map((c) => send(c, picked.people)))];
 
+const many = (n) => Math.round(n).toLocaleString("en-US");
 const part = (sum) => sum / Math.max(...shown.slice(0, -1));
 const row = (id, name, html) => {
   const li = el("li", { className: id, innerHTML: `<h3>${logo(id)}${name}</h3>${html}` });
@@ -17,20 +18,24 @@ const row = (id, name, html) => {
   return li;
 };
 const rows = CLOUDS.map(({ id, name }, n) => {
-  const li = row(id, name, '<p><b></b> to rent the machines</p><canvas aria-hidden="true"></canvas>'), sum = li.querySelector("b");
+  const li = row(id, name, '<p><b></b> a month</p><p class="why"></p><canvas aria-hidden="true"></canvas>'), sum = li.querySelector("b");
   const bar = snow(li.querySelector("canvas"), (w) => {
     const end = Math.round(part(shown[n]) * w);
     return (x, y, i) => x < end && own(i) < 0.86 ? 0.8 : 0;
   });
   return () => {
     sum.textContent = dollars(shown[n]);
+    li.querySelector(".why").textContent = `You rent machines for ${many(picked.people * picked.hours)} hours, at $${hourly(CLOUDS[n]).toFixed(4)} an hour`;
     bar.lay(0.2);
   };
 });
-const ours = row("fullstatic", "fullstatic", "<p><b></b> to send the files, at most</p><i></i><p>That is what the most expensive of the three asks for it. On GitHub Pages it is free.</p>");
+const ours = row("fullstatic", "fullstatic", '<p><b></b> a month</p><p class="why"></p><i></i><p class="less"></p>');
 rows.push(() => {
   ours.querySelector("b").textContent = dollars(shown.at(-1));
   ours.querySelector("i").style.width = `${part(shown.at(-1)) * 100}%`;
+  const gb = picked.people * DOWNLOAD, [low, by] = CLOUDS.map((c) => [rent(c, picked.people, picked.hours), c.name]).sort(([a], [b]) => a - b)[0];
+  ours.querySelector(".why").textContent = `You rent nothing, and send ${many(gb)} GB of files${gb <= 100 ? ", which is free on GitHub Pages" : ""}`;
+  ours.querySelector(".less").textContent = `${many(low / sums().at(-1))} times less than ${by}`;
 });
 const draw = (values) => {
   shown = values;

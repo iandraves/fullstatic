@@ -1,5 +1,5 @@
 {
-  "name": "Question a CSV",
+  "name": "CSV explorer",
   "icon": "icon.svg",
   "background": "light-dark(#ffffff, #0a0a0b)"
 }
